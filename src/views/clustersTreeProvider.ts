@@ -1,0 +1,292 @@
+import * as vscode from "vscode";
+import type { ConnectionStore } from "../connections/connectionStore";
+import type { ClusterManager } from "../kafka/clusterManager";
+import type { TopicController } from "../topicController";
+import type { ConsumerGroupController } from "../consumerGroupController";
+import type { ClusterConnection } from "../../shared/connection";
+import type { BrokerInfo, ConnectionStatus } from "../../shared/cluster";
+import type { TopicSummary } from "../../shared/topic";
+import type { ConsumerGroupSummary } from "../../shared/consumerGroup";
+
+type TreeNode =
+  | ClusterTreeItem
+  | CategoryTreeItem
+  | BrokerTreeItem
+  | TopicTreeItem
+  | ConsumerGroupTreeItem
+  | HintTreeItem;
+
+const STATUS_ICON: Record<
+  ConnectionStatus,
+  { icon: string; color?: string; label: string }
+> = {
+  connected: {
+    icon: "server-environment",
+    color: "charts.green",
+    label: "Bağlı",
+  },
+  connecting: { icon: "loading~spin", label: "Bağlanıyor" },
+  disconnected: { icon: "server", label: "Bağlı değil" },
+  error: { icon: "error", color: "charts.red", label: "Hata" },
+};
+
+/** A configured cluster. Its collapsible state exposes category children. */
+export class ClusterTreeItem extends vscode.TreeItem {
+  constructor(
+    public readonly connection: ClusterConnection,
+    public readonly status: ConnectionStatus
+  ) {
+    super(connection.name, vscode.TreeItemCollapsibleState.Collapsed);
+    const meta = STATUS_ICON[status];
+    this.id = connection.id;
+    this.description = `${connection.brokers.join(", ")} · ${meta.label}`;
+    this.contextValue =
+      status === "connected"
+        ? "streamlens.cluster.connected"
+        : "streamlens.cluster.disconnected";
+    this.iconPath = new vscode.ThemeIcon(
+      meta.icon,
+      meta.color ? new vscode.ThemeColor(meta.color) : undefined
+    );
+    this.tooltip = new vscode.MarkdownString(
+      `**${connection.name}**\n\n` +
+        `Protokol: ${connection.securityProtocol}\n\n` +
+        `Durum: ${meta.label}`
+    );
+  }
+}
+
+/** A grouping node under a connected cluster. */
+export class CategoryTreeItem extends vscode.TreeItem {
+  constructor(
+    public readonly clusterId: string,
+    public readonly kind: "topics" | "brokers" | "groups",
+    label: string,
+    icon: string,
+    count?: number
+  ) {
+    super(label, vscode.TreeItemCollapsibleState.Collapsed);
+    this.contextValue = `streamlens.category.${kind}`;
+    this.iconPath = new vscode.ThemeIcon(icon);
+    if (count != null) {
+      this.description = String(count);
+    }
+  }
+}
+
+/** A broker under a connected cluster. */
+export class BrokerTreeItem extends vscode.TreeItem {
+  constructor(
+    public readonly clusterId: string,
+    public readonly broker: BrokerInfo
+  ) {
+    super(`Broker ${broker.nodeId}`, vscode.TreeItemCollapsibleState.None);
+    this.description = `${broker.host}:${broker.port}${
+      broker.isController ? " · controller" : ""
+    }`;
+    this.contextValue = "streamlens.broker";
+    this.iconPath = new vscode.ThemeIcon(
+      broker.isController ? "star-full" : "vm"
+    );
+  }
+}
+
+/** A topic under a connected cluster. Selecting it opens the detail panel. */
+export class TopicTreeItem extends vscode.TreeItem {
+  constructor(
+    public readonly clusterId: string,
+    public readonly topic: TopicSummary
+  ) {
+    super(topic.name, vscode.TreeItemCollapsibleState.None);
+    this.description = `${topic.partitionCount} partition · RF ${topic.replicationFactor}`;
+    this.contextValue = topic.isInternal
+      ? "streamlens.topic.internal"
+      : "streamlens.topic";
+    this.iconPath = new vscode.ThemeIcon(
+      topic.isInternal ? "lock" : "symbol-event"
+    );
+    this.tooltip = topic.name;
+    this.command = {
+      command: "streamlens.openTopicDetail",
+      title: "Topic Detayı",
+      arguments: [this],
+    };
+  }
+}
+
+/** A consumer group under a connected cluster. Opens the detail panel. */
+export class ConsumerGroupTreeItem extends vscode.TreeItem {
+  constructor(
+    public readonly clusterId: string,
+    public readonly group: ConsumerGroupSummary
+  ) {
+    super(group.groupId, vscode.TreeItemCollapsibleState.None);
+    const parts: string[] = [];
+    if (group.state) {
+      parts.push(group.state);
+    }
+    if (group.memberCount != null) {
+      parts.push(`${group.memberCount} üye`);
+    }
+    this.description = parts.join(" · ");
+    this.contextValue = "streamlens.group";
+    this.iconPath = new vscode.ThemeIcon(groupStateIcon(group.state));
+    this.tooltip = group.groupId;
+    this.command = {
+      command: "streamlens.openGroupDetail",
+      title: "Consumer Group Detayı",
+      arguments: [this],
+    };
+  }
+}
+
+/** An informational leaf, e.g. a prompt to connect or an error. */
+export class HintTreeItem extends vscode.TreeItem {
+  constructor(label: string, icon = "info", command?: vscode.Command) {
+    super(label, vscode.TreeItemCollapsibleState.None);
+    this.iconPath = new vscode.ThemeIcon(icon);
+    this.command = command;
+    this.contextValue = "streamlens.hint";
+  }
+}
+
+/** Maps a consumer group state to a themed icon. */
+function groupStateIcon(state?: ConsumerGroupSummary["state"]): string {
+  switch (state) {
+    case "Stable":
+      return "pass";
+    case "Empty":
+      return "circle-outline";
+    case "PreparingRebalance":
+    case "CompletingRebalance":
+      return "sync";
+    case "Dead":
+      return "error";
+    default:
+      return "organization";
+  }
+}
+/**
+ * Tree data provider for the Clusters view. Renders configured clusters with
+ * live status; connected clusters expand into topic, consumer group and broker
+ * categories. Topics and groups are loaded lazily when their category expands.
+ */
+export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
+  private readonly _onDidChangeTreeData = new vscode.EventEmitter<
+    TreeNode | undefined
+  >();
+  readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
+
+  constructor(
+    private readonly store: ConnectionStore,
+    private readonly manager: ClusterManager,
+    private readonly topics: TopicController,
+    private readonly groups: ConsumerGroupController
+  ) {
+    store.onDidChange(() => this.refresh());
+    manager.onDidChangeStatus(() => this.refresh());
+  }
+
+  refresh(): void {
+    this._onDidChangeTreeData.fire(undefined);
+  }
+
+  getTreeItem(element: TreeNode): vscode.TreeItem {
+    return element;
+  }
+
+  async getChildren(element?: TreeNode): Promise<TreeNode[]> {
+    if (!element) {
+      return this.store
+        .list()
+        .map((c) => new ClusterTreeItem(c, this.manager.getStatus(c.id)));
+    }
+
+    if (element instanceof ClusterTreeItem) {
+      return this.getClusterChildren(element);
+    }
+
+    if (element instanceof CategoryTreeItem) {
+      if (element.kind === "topics") {
+        return this.getTopicChildren(element.clusterId);
+      }
+      if (element.kind === "groups") {
+        return this.getGroupChildren(element.clusterId);
+      }
+      return this.getBrokerChildren(element.clusterId);
+    }
+
+    return [];
+  }
+
+  private getClusterChildren(element: ClusterTreeItem): TreeNode[] {
+    const status = this.manager.getStatus(element.connection.id);
+    if (status !== "connected") {
+      return [
+        new HintTreeItem("Bağlanmak için tıklayın", "plug", {
+          command: "streamlens.connectCluster",
+          title: "Bağlan",
+          arguments: [element],
+        }),
+      ];
+    }
+    const overview = this.manager.getOverview(element.connection.id);
+    return [
+      new CategoryTreeItem(
+        element.connection.id,
+        "topics",
+        "Topic'ler",
+        "list-tree"
+      ),
+      new CategoryTreeItem(
+        element.connection.id,
+        "groups",
+        "Consumer Group'lar",
+        "organization"
+      ),
+      new CategoryTreeItem(
+        element.connection.id,
+        "brokers",
+        "Broker'lar",
+        "server",
+        overview?.brokers.length
+      ),
+    ];
+  }
+
+  private getBrokerChildren(clusterId: string): TreeNode[] {
+    const overview = this.manager.getOverview(clusterId);
+    if (!overview || overview.brokers.length === 0) {
+      return [new HintTreeItem("Broker bulunamadı")];
+    }
+    return overview.brokers.map((b) => new BrokerTreeItem(clusterId, b));
+  }
+
+  private async getTopicChildren(clusterId: string): Promise<TreeNode[]> {
+    try {
+      const topics = await this.topics.list(clusterId);
+      if (topics.length === 0) {
+        return [new HintTreeItem("Topic bulunamadı", "info")];
+      }
+      return topics.map((t) => new TopicTreeItem(clusterId, t));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return [new HintTreeItem(`Topic'ler yüklenemedi: ${message}`, "error")];
+    }
+  }
+
+  private async getGroupChildren(clusterId: string): Promise<TreeNode[]> {
+    try {
+      const groups = await this.groups.list(clusterId);
+      if (groups.length === 0) {
+        return [new HintTreeItem("Consumer group bulunamadı", "info")];
+      }
+      return groups.map((g) => new ConsumerGroupTreeItem(clusterId, g));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return [
+        new HintTreeItem(`Consumer group'lar yüklenemedi: ${message}`, "error"),
+      ];
+    }
+  }
+}

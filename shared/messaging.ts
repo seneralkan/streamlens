@@ -1,0 +1,110 @@
+/**
+ * Shared message contracts between the extension host and the webview.
+ *
+ * Both sides import from this module so the `{ command, payload }` shape stays
+ * type-safe. Host → webview messages and webview → host messages are modelled
+ * as discriminated unions keyed by `command`.
+ */
+
+import type {
+  ClusterFormData,
+  ClusterOverview,
+  ConnectionResult,
+} from "./cluster";
+import type {
+  CreateTopicRequest,
+  TopicActionResult,
+  TopicConfigChange,
+  TopicDetail,
+} from "./topic";
+import type {
+  ConsumerGroupDetail,
+  GroupActionResult,
+  OffsetResetPreview,
+  OffsetResetRequest,
+} from "./consumerGroup";
+import type {
+  ConsumedMessage,
+  ConsumeOptions,
+  ConsumeStatus,
+  ProduceOptions,
+  ProducedRecord,
+  ProduceStatus,
+} from "./message";
+
+/** A screen the webview can render, with its initial data. */
+export type WebviewRoute =
+  | { view: "welcome" }
+  | { view: "clusterForm"; mode: "add" | "edit"; form?: ClusterFormData }
+  | { view: "clusterOverview"; clusterId: string }
+  | { view: "topicDetail"; clusterId: string; topic: string }
+  | { view: "createTopic"; clusterId: string }
+  | { view: "consumerGroupDetail"; clusterId: string; groupId: string }
+  | { view: "messageViewer"; clusterId: string; topic: string }
+  | { view: "producer"; clusterId: string; topic: string };
+
+/** Messages sent from the webview to the extension host. */
+export type WebviewToHostMessage =
+  | { command: "ready"; payload?: undefined }
+  | { command: "openAddForm"; payload?: undefined }
+  | { command: "saveCluster"; payload: ClusterFormData }
+  | { command: "testConnection"; payload: ClusterFormData }
+  | { command: "requestOverview"; payload: { clusterId: string } }
+  | { command: "connectCluster"; payload: { clusterId: string } }
+  | { command: "disconnectCluster"; payload: { clusterId: string } }
+  | { command: "editCluster"; payload: { clusterId: string } }
+  | { command: "requestTopicDetail"; payload: { clusterId: string; topic: string } }
+  | {
+      command: "updateTopicConfig";
+      payload: { clusterId: string; topic: string; changes: TopicConfigChange[] };
+    }
+  | { command: "deleteTopic"; payload: { clusterId: string; topic: string } }
+  | { command: "createTopic"; payload: CreateTopicRequest }
+  | {
+      command: "requestGroupDetail";
+      payload: { clusterId: string; groupId: string };
+    }
+  | { command: "previewOffsetReset"; payload: OffsetResetRequest }
+  | { command: "applyOffsetReset"; payload: OffsetResetRequest }
+  | {
+      command: "deleteConsumerGroup";
+      payload: { clusterId: string; groupId: string };
+    }
+  | { command: "startConsume"; payload: ConsumeOptions }
+  | { command: "stopConsume"; payload?: undefined }
+  | { command: "produceMessages"; payload: ProduceOptions }
+  | { command: "stopProduce"; payload?: undefined }
+  | { command: "showError"; payload: { message: string } };
+
+/** Messages sent from the extension host to the webview. */
+export type HostToWebviewMessage =
+  | { command: "init"; payload: { version: string } }
+  | { command: "navigate"; payload: WebviewRoute }
+  | { command: "clusterOverview"; payload: ClusterOverview }
+  | { command: "testResult"; payload: ConnectionResult }
+  | { command: "saveResult"; payload: ConnectionResult }
+  | { command: "topicDetail"; payload: TopicDetail }
+  | { command: "topicActionResult"; payload: TopicActionResult }
+  | { command: "consumerGroupDetail"; payload: ConsumerGroupDetail }
+  | { command: "offsetResetPreview"; payload: OffsetResetPreview }
+  | { command: "groupActionResult"; payload: GroupActionResult }
+  | { command: "consumedMessages"; payload: ConsumedMessage[] }
+  | { command: "consumeStatus"; payload: ConsumeStatus }
+  | { command: "producedRecords"; payload: ProducedRecord[] }
+  | { command: "produceStatus"; payload: ProduceStatus };
+
+/** Convenience command-name unions. */
+export type WebviewCommand = WebviewToHostMessage["command"];
+export type HostCommand = HostToWebviewMessage["command"];
+
+/** Narrow a host message by its command discriminant. */
+export type HostMessageOf<C extends HostCommand> = Extract<
+  HostToWebviewMessage,
+  { command: C }
+>;
+
+/** Narrow a webview message by its command discriminant. */
+export type WebviewMessageOf<C extends WebviewCommand> = Extract<
+  WebviewToHostMessage,
+  { command: C }
+>;

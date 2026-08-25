@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from "react";
+import { onHostMessage, vscode } from "./vscode";
+import type { WebviewRoute } from "../../shared/messaging";
+import type {
+  ClusterOverview,
+  ConnectionResult,
+} from "../../shared/cluster";
+import type { TopicActionResult, TopicDetail } from "../../shared/topic";
+import type {
+  ConsumerGroupDetail,
+  GroupActionResult,
+  OffsetResetPreview,
+} from "../../shared/consumerGroup";
+import type {
+  ConsumedMessage,
+  ConsumeOptions,
+  ConsumeStatus,
+  ProducedRecord,
+  ProduceOptions,
+  ProduceStatus,
+} from "../../shared/message";
+import Welcome from "./components/Welcome";
+import ClusterForm from "./components/ClusterForm";
+import ClusterOverviewView from "./components/ClusterOverviewView";
+import TopicDetailView from "./components/TopicDetailView";
+import CreateTopicView from "./components/CreateTopicView";
+import ConsumerGroupDetailView from "./components/ConsumerGroupDetailView";
+import MessageViewer from "./components/MessageViewer";
+import ProducerView from "./components/ProducerView";
+
+/** Hard cap on the viewer ring buffer regardless of user setting. */
+const MAX_BUFFER = 10000;
+
+export default function App() {
+  const [version, setVersion] = useState("…");
+  const [route, setRoute] = useState<WebviewRoute>({ view: "welcome" });
+  const [overview, setOverview] = useState<ClusterOverview | undefined>();
+  const [testResult, setTestResult] = useState<ConnectionResult | undefined>();
+  const [saveResult, setSaveResult] = useState<ConnectionResult | undefined>();
+  const [topicDetail, setTopicDetail] = useState<TopicDetail | undefined>();
+  const [topicResult, setTopicResult] = useState<
+    TopicActionResult | undefined
+  >();
+  const [groupDetail, setGroupDetail] = useState<
+    ConsumerGroupDetail | undefined
+  >();
+  const [offsetPreview, setOffsetPreview] = useState<
+    OffsetResetPreview | undefined
+  >();
+  const [groupResult, setGroupResult] = useState<
+    GroupActionResult | undefined
+  >();
+  const [messages, setMessages] = useState<ConsumedMessage[]>([]);
+  const [consumeStatus, setConsumeStatus] = useState<
+    ConsumeStatus | undefined
+  >();
+  const [bufferLimit, setBufferLimit] = useState(500);
+  // Keep the current limit in a ref so the streaming handler trims correctly
+  // without re-subscribing on every change.
+  const bufferLimitRef = useRef(bufferLimit);
+  bufferLimitRef.current = bufferLimit;
+  const [producedRecords, setProducedRecords] = useState<ProducedRecord[]>([]);
+  const [produceStatus, setProduceStatus] = useState<
+    ProduceStatus | undefined
+  >();
+
+  useEffect(() => {
+    const unsubscribe = onHostMessage((message) => {
+      switch (message.command) {
+        case "init":
+          setVersion(message.payload.version);
+          break;
+        case "navigate":
+          setRoute(message.payload);
+          // Clear transient state when switching screens.
+          setTestResult(undefined);
+          setSaveResult(undefined);
+          setTopicResult(undefined);
+          if (message.payload.view !== "clusterOverview") {
+            setOverview(undefined);
+          }
+          if (message.payload.view !== "topicDetail") {
+            setTopicDetail(undefined);
+          }
+          if (message.payload.view !== "consumerGroupDetail") {
+            setGroupDetail(undefined);
+            setOffsetPreview(undefined);
+            setGroupResult(undefined);
+          }
+          if (message.payload.view !== "messageViewer") {
+            setMessages([]);
+            setConsumeStatus(undefined);
+          }
+          if (message.payload.view !== "producer") {
+            setProducedRecords([]);
+            setProduceStatus(undefined);
+          }
+          break;
+        case "clusterOverview":
+          setOverview(message.payload);
+          break;
+        case "testResult":
+          setTestResult(message.payload);
+          break;
+        case "saveResult":
+          setSaveResult(message.payload);
+          break;
+        case "topicDetail":
+          setTopicDetail(message.payload);
+          break;
+        case "topicActionResult":
+          setTopicResult(message.payload);
+          break;
+        case "consumerGroupDetail":
+          setGroupDetail(message.payload);
+          break;
+        case "offsetResetPreview":
+          setOffsetPreview(message.payload);
+          break;
+        case "groupActionResult":
+          setGroupResult(message.payload);
+          break;
+        case "consumedMessages":
+          setMessages((prev) => {
+            const next = prev.concat(message.payload);
+            const limit = Math.min(bufferLimitRef.current, MAX_BUFFER);
+            return next.length > limit ? next.slice(next.length - limit) : next;
+          });
+          break;
+        case "consumeStatus":
+          setConsumeStatus(message.payload);
+          break;
+        case "producedRecords":
+          setProducedRecords((prev) => {
+            const next = prev.concat(message.payload);
+            const limit = Math.min(bufferLimitRef.current, MAX_BUFFER);
+            return next.length > limit ? next.slice(next.length - limit) : next;
+          });
+          break;
+        case "produceStatus":
+          setProduceStatus(message.payload);
+          break;
+      }
+    });
+
+    vscode.postMessage({ command: "ready" });
+    return unsubscribe;
+  }, []);
+
+  return (
+    <div className="font-vscode text-vscode-fg p-6">
+      {route.view === "welcome" && <Welcome version={version} />}
+      {route.view === "clusterForm" && (
+        <ClusterForm
+          mode={route.mode}
+          initial={route.form}
+          testResult={testResult}
+          saveResult={saveResult}
+        />
+      )}
+      {route.view === "clusterOverview" && (
+        <ClusterOverviewView overview={overview} />
+      )}
+      {route.view === "topicDetail" && (
+        <TopicDetailView
+          clusterId={route.clusterId}
+          topic={route.topic}
+          detail={topicDetail}
+          result={topicResult}
+        />
+      )}
+      {route.view === "createTopic" && (
+        <CreateTopicView clusterId={route.clusterId} result={topicResult} />
+      )}
+      {route.view === "consumerGroupDetail" && (
+        <ConsumerGroupDetailView
+          clusterId={route.clusterId}
+          groupId={route.groupId}
+          detail={groupDetail}
+          preview={offsetPreview}
+          result={groupResult}
+        />
+      )}
+      {route.view === "messageViewer" && (
+        <MessageViewer
+          clusterId={route.clusterId}
+          topic={route.topic}
+          messages={messages}
+          status={consumeStatus}
+          bufferLimit={bufferLimit}
+          onStart={(options: ConsumeOptions) =>
+            vscode.postMessage({ command: "startConsume", payload: options })
+          }
+          onStop={() => vscode.postMessage({ command: "stopConsume" })}
+          onClear={() => setMessages([])}
+          onBufferLimitChange={setBufferLimit}
+        />
+      )}
+      {route.view === "producer" && (
+        <ProducerView
+          clusterId={route.clusterId}
+          topic={route.topic}
+          records={producedRecords}
+          status={produceStatus}
+          onProduce={(options: ProduceOptions) =>
+            vscode.postMessage({ command: "produceMessages", payload: options })
+          }
+          onStop={() => vscode.postMessage({ command: "stopProduce" })}
+          onClear={() => setProducedRecords([])}
+        />
+      )}
+    </div>
+  );
+}

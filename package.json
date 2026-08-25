@@ -1,0 +1,346 @@
+{
+  "name": "streamlens",
+  "displayName": "StreamLens",
+  "description": "Open source Kafka UI for VS Code — cluster management, topic browser, consumer groups, producer/consumer, schema registry and more.",
+  "version": "0.0.1",
+  "publisher": "streamlens",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/streamlens/streamlens"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "kafka",
+    "kafkajs",
+    "streaming",
+    "schema-registry",
+    "consumer",
+    "producer"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "streamlens",
+          "title": "StreamLens",
+          "icon": "resources/streamlens.svg"
+        }
+      ]
+    },
+    "views": {
+      "streamlens": [
+        {
+          "id": "streamlens.clusters",
+          "name": "Clusters",
+          "icon": "resources/streamlens.svg",
+          "contextualTitle": "StreamLens Clusters"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "streamlens.clusters",
+        "contents": "Henüz bağlı bir Kafka cluster'ı yok.\n[Cluster Ekle](command:streamlens.addCluster)\n\nStreamLens ile cluster'larınızı, topic'lerinizi ve consumer group'larınızı yönetin."
+      }
+    ],
+    "commands": [
+      {
+        "command": "streamlens.showPanel",
+        "title": "StreamLens: Paneli Aç",
+        "category": "StreamLens"
+      },
+      {
+        "command": "streamlens.addCluster",
+        "title": "Cluster Ekle",
+        "category": "StreamLens",
+        "icon": "$(add)"
+      },
+      {
+        "command": "streamlens.refresh",
+        "title": "Yenile",
+        "category": "StreamLens",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "streamlens.connectCluster",
+        "title": "Bağlan",
+        "category": "StreamLens",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "streamlens.disconnectCluster",
+        "title": "Bağlantıyı Kes",
+        "category": "StreamLens",
+        "icon": "$(debug-disconnect)"
+      },
+      {
+        "command": "streamlens.editCluster",
+        "title": "Düzenle",
+        "category": "StreamLens",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "streamlens.deleteCluster",
+        "title": "Sil",
+        "category": "StreamLens",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "streamlens.showClusterOverview",
+        "title": "Genel Bakış",
+        "category": "StreamLens",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "streamlens.createTopic",
+        "title": "Topic Oluştur",
+        "category": "StreamLens",
+        "icon": "$(add)"
+      },
+      {
+        "command": "streamlens.deleteTopic",
+        "title": "Topic'i Sil",
+        "category": "StreamLens",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "streamlens.openTopicDetail",
+        "title": "Topic Detayı",
+        "category": "StreamLens",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "streamlens.consumeMessages",
+        "title": "Consumer Oluştur",
+        "category": "StreamLens",
+        "icon": "$(add)"
+      },
+      {
+        "command": "streamlens.produceMessages",
+        "title": "Producer Oluştur",
+        "category": "StreamLens",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "streamlens.openGroupDetail",
+        "title": "Consumer Group Detayı",
+        "category": "StreamLens",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "streamlens.deleteConsumerGroup",
+        "title": "Consumer Group'u Sil",
+        "category": "StreamLens",
+        "icon": "$(trash)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "streamlens.addCluster",
+          "when": "view == streamlens.clusters",
+          "group": "navigation@1"
+        },
+        {
+          "command": "streamlens.refresh",
+          "when": "view == streamlens.clusters",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "streamlens.connectCluster",
+          "when": "view == streamlens.clusters && viewItem == streamlens.cluster.disconnected",
+          "group": "inline@1"
+        },
+        {
+          "command": "streamlens.disconnectCluster",
+          "when": "view == streamlens.clusters && viewItem == streamlens.cluster.connected",
+          "group": "inline@1"
+        },
+        {
+          "command": "streamlens.showClusterOverview",
+          "when": "view == streamlens.clusters && viewItem =~ /streamlens.cluster/",
+          "group": "inline@2"
+        },
+        {
+          "command": "streamlens.connectCluster",
+          "when": "view == streamlens.clusters && viewItem == streamlens.cluster.disconnected",
+          "group": "1_connection@1"
+        },
+        {
+          "command": "streamlens.disconnectCluster",
+          "when": "view == streamlens.clusters && viewItem == streamlens.cluster.connected",
+          "group": "1_connection@1"
+        },
+        {
+          "command": "streamlens.showClusterOverview",
+          "when": "view == streamlens.clusters && viewItem =~ /streamlens.cluster/",
+          "group": "1_connection@2"
+        },
+        {
+          "command": "streamlens.editCluster",
+          "when": "view == streamlens.clusters && viewItem =~ /streamlens.cluster/",
+          "group": "2_manage@1"
+        },
+        {
+          "command": "streamlens.deleteCluster",
+          "when": "view == streamlens.clusters && viewItem =~ /streamlens.cluster/",
+          "group": "2_manage@2"
+        },
+        {
+          "command": "streamlens.createTopic",
+          "when": "view == streamlens.clusters && viewItem == streamlens.category.topics",
+          "group": "inline@1"
+        },
+        {
+          "command": "streamlens.createTopic",
+          "when": "view == streamlens.clusters && viewItem == streamlens.category.topics",
+          "group": "1_topic@1"
+        },
+        {
+          "command": "streamlens.consumeMessages",
+          "when": "view == streamlens.clusters && viewItem =~ /streamlens.topic/",
+          "group": "inline@0"
+        },
+        {
+          "command": "streamlens.produceMessages",
+          "when": "view == streamlens.clusters && viewItem =~ /streamlens.topic/",
+          "group": "inline@1"
+        },
+        {
+          "command": "streamlens.consumeMessages",
+          "when": "view == streamlens.clusters && viewItem =~ /streamlens.topic/",
+          "group": "1_topic@0"
+        },
+        {
+          "command": "streamlens.produceMessages",
+          "when": "view == streamlens.clusters && viewItem =~ /streamlens.topic/",
+          "group": "1_topic@1"
+        },
+        {
+          "command": "streamlens.deleteTopic",
+          "when": "view == streamlens.clusters && viewItem == streamlens.topic",
+          "group": "1_topic@2"
+        },
+        {
+          "command": "streamlens.deleteConsumerGroup",
+          "when": "view == streamlens.clusters && viewItem == streamlens.group",
+          "group": "inline@1"
+        },
+        {
+          "command": "streamlens.deleteConsumerGroup",
+          "when": "view == streamlens.clusters && viewItem == streamlens.group",
+          "group": "1_group@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "streamlens.connectCluster",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.disconnectCluster",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.editCluster",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.deleteCluster",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.showClusterOverview",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.openTopicDetail",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.consumeMessages",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.produceMessages",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.deleteTopic",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.openGroupDetail",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.deleteConsumerGroup",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "StreamLens",
+      "properties": {
+        "streamlens.defaultConsumeLimit": {
+          "type": "number",
+          "default": 100,
+          "markdownDescription": "Bir topic'ten tek seferde tüketilecek varsayılan mesaj sayısı."
+        },
+        "streamlens.defaultDeserializer": {
+          "type": "string",
+          "enum": [
+            "string",
+            "json",
+            "binary"
+          ],
+          "default": "string",
+          "markdownDescription": "Mesaj key/value için varsayılan deserializer."
+        },
+        "streamlens.showInternalTopics": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Dahili (internal) topic'leri ağaçta göster."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "npm run build:webview && npm run build:extension",
+    "build:extension": "node esbuild.mjs",
+    "build:webview": "npm --prefix webview-ui run build",
+    "watch": "node esbuild.mjs --watch",
+    "check": "npm run lint && npm run compile && npm run build",
+    "compile": "tsc -p ./ --noEmit",
+    "lint": "eslint src shared --ext ts",
+    "format": "prettier --write \"src/**/*.ts\" \"shared/**/*.ts\"",
+    "install:all": "npm install && npm --prefix webview-ui install",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^7.4.0",
+    "@typescript-eslint/parser": "^7.4.0",
+    "esbuild": "^0.20.2",
+    "eslint": "^8.57.0",
+    "prettier": "^3.2.5",
+    "typescript": "^5.4.3"
+  },
+  "dependencies": {
+    "avsc": "^5.7.9",
+    "kafkajs": "^2.2.4",
+    "protobufjs": "^7.6.5"
+  }
+}

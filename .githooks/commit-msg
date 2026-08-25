@@ -1,0 +1,8 @@
+#!/bin/sh
+
+commit_message=$(sed -n '1p' "$1")
+
+if ! printf '%s\n' "$commit_message" | grep -Eq '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([[:alnum:]_.-]+\))?!?: .+'; then
+  printf '%s\n' 'Commit mesajı Conventional Commits formatında olmalı: type: açıklama'
+  exit 1
+fi

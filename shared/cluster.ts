@@ -1,0 +1,66 @@
+/**
+ * Shared cluster runtime types used by both the extension host and the webview.
+ *
+ * These describe live connection status and the data rendered in the cluster
+ * overview panel and the add/edit form.
+ */
+
+import type { SaslMechanism, SecurityProtocol } from "./connection";
+
+/** Live connection state for a cluster. */
+export type ConnectionStatus =
+  | "connected"
+  | "connecting"
+  | "disconnected"
+  | "error";
+
+/** A single broker as reported by the cluster metadata. */
+export interface BrokerInfo {
+  nodeId: number;
+  host: string;
+  port: number;
+  isController: boolean;
+}
+
+/** Aggregated cluster overview data shown in the overview panel. */
+export interface ClusterOverview {
+  id: string;
+  name: string;
+  status: ConnectionStatus;
+  securityProtocol: SecurityProtocol;
+  brokers: BrokerInfo[];
+  clusterId?: string;
+  controllerId?: number | null;
+  /** ISO timestamp of when the connection was established. */
+  connectedSince?: string;
+  /** Present when status is "error". */
+  error?: string;
+}
+
+/**
+ * Flat form representation used by the add/edit cluster webview. Secrets travel
+ * with the form only while saving; they are persisted to SecretStorage and
+ * never echoed back to the webview.
+ */
+export interface ClusterFormData {
+  /** Present when editing an existing cluster. */
+  id?: string;
+  name: string;
+  /** Comma-separated broker list as typed in the form. */
+  brokers: string;
+  securityProtocol: SecurityProtocol;
+  saslMechanism?: SaslMechanism;
+  saslUsername?: string;
+  saslPassword?: string;
+  sslRejectUnauthorized?: boolean;
+  sslCa?: string;
+  sslCert?: string;
+  sslKey?: string;
+  schemaRegistryUrl?: string;
+}
+
+/** Result of a connection test or connect attempt. */
+export interface ConnectionResult {
+  ok: boolean;
+  message: string;
+}
