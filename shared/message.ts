@@ -151,6 +151,8 @@ export interface ProducedRecord {
   timestamp: string;
   key: string | null;
   value: string | null;
+  /** Headers that were sent with the record. */
+  headers: { key: string; value: string }[];
   /** Send round-trip duration in milliseconds. */
   durationMs: number;
   size: number;

@@ -9,7 +9,17 @@ import type {
   ProduceStatus,
 } from "../../../shared/message";
 import { DESERIALIZER_LABELS } from "../../../shared/message";
-import { Button, Select, TextInput } from "./ui";
+import { useT } from "../i18n";
+import {
+  Button,
+  FieldBlock,
+  MetaChip,
+  ResizeHandle,
+  Section,
+  Select,
+  TextInput,
+  useResizableWidth,
+} from "./ui";
 
 const SERIALIZER_IDS: DeserializerId[] = [
   "string",
@@ -25,6 +35,40 @@ const OVERSCAN = 8;
 
 function schemaNeeded(id: DeserializerId): boolean {
   return id === "avro" || id === "protobuf";
+}
+
+/**
+ * Parses a JSON object of headers into produce header pairs. Primitive values
+ * become their string form; object/array values are sent as JSON strings.
+ */
+function parseJsonHeaders(
+  text: string
+): { headers: ProduceHeader[] } | { error: true } {
+  const trimmed = text.trim();
+  if (trimmed === "") {
+    return { headers: [] };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return { error: true };
+  }
+  if (
+    parsed === null ||
+    typeof parsed !== "object" ||
+    Array.isArray(parsed)
+  ) {
+    return { error: true };
+  }
+  const headers: ProduceHeader[] = Object.entries(
+    parsed as Record<string, unknown>
+  ).map(([key, value]) => ({
+    key,
+    value:
+      typeof value === "string" ? value : JSON.stringify(value),
+  }));
+  return { headers };
 }
 
 interface ColumnFilters {
@@ -58,6 +102,7 @@ export default function ProducerView({
   onStop: () => void;
   onClear: () => void;
 }) {
+  const t = useT();
   const [keySerializer, setKeySerializer] = useState<DeserializerId>("string");
   const [valueSerializer, setValueSerializer] =
     useState<DeserializerId>("json");
@@ -69,9 +114,9 @@ export default function ProducerView({
   const [valueProtoType, setValueProtoType] = useState("");
 
   const [headers, setHeaders] = useState<ProduceHeader[]>([]);
-  const [showHeaders, setShowHeaders] = useState(true);
-  const [showFlow, setShowFlow] = useState(true);
-  const [showOptions, setShowOptions] = useState(true);
+  const [headersMode, setHeadersMode] = useState<"pairs" | "json">("pairs");
+  const [headersJson, setHeadersJson] = useState("");
+  const [headersError, setHeadersError] = useState<string | undefined>();
 
   const [recordsAtATime, setRecordsAtATime] = useState(1);
   const [randomKeys, setRandomKeys] = useState(false);
@@ -81,6 +126,7 @@ export default function ProducerView({
   const [partition, setPartition] = useState("");
   const [compression, setCompression] = useState<CompressionId>("none");
   const [idempotent, setIdempotent] = useState(false);
+  const { width: sidebarWidth, separatorProps } = useResizableWidth(320);
 
   const [filters, setFilters] = useState<ColumnFilters>(EMPTY_FILTERS);
   const [selected, setSelected] = useState<ProducedRecord | undefined>();
@@ -106,6 +152,19 @@ export default function ProducerView({
   );
 
   const produce = () => {
+    let builtHeaders: ProduceHeader[];
+    if (headersMode === "json") {
+      const parsed = parseJsonHeaders(headersJson);
+      if ("error" in parsed) {
+        setHeadersError(t("producer.headersJsonError"));
+        return;
+      }
+      builtHeaders = parsed.headers;
+    } else {
+      builtHeaders = headers.filter((h) => h.key.trim() !== "");
+    }
+    setHeadersError(undefined);
+
     const options: ProduceOptions = {
       clusterId,
       topic,
@@ -113,7 +172,7 @@ export default function ProducerView({
       valueSerializer,
       key: keyText,
       value: valueText,
-      headers: headers.filter((h) => h.key.trim() !== ""),
+      headers: builtHeaders,
       recordsAtATime: Math.max(1, recordsAtATime),
       generateRandomKeys: randomKeys,
       generateRandomValues: randomValues,
@@ -159,256 +218,323 @@ export default function ProducerView({
     setHeaders((prev) => prev.filter((_, idx) => idx !== i));
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3rem)] -m-6">
+    <div className="flex flex-col h-full min-h-0">
       <header className="flex items-center justify-between px-4 py-2.5 border-b border-vscode-border">
         <div className="flex items-center gap-3 min-w-0">
           <h1 className="text-sm font-semibold m-0 font-mono truncate">
             {topic}
           </h1>
-          <span className="text-[11px] text-vscode-desc">Producer</span>
+          <span className="text-[11px] text-vscode-desc">
+            {t("producer.title")}
+          </span>
           <StatusPill status={status} />
         </div>
         <button
           onClick={onClear}
-          title="Temizle"
+          title={t("common.clear")}
           className="text-vscode-desc hover:text-vscode-fg p-1 rounded"
-          aria-label="Temizle"
+          aria-label={t("common.clear")}
         >
           🗑
         </button>
       </header>
 
       <div className="flex flex-1 min-h-0">
-        {/* Configuration panel */}
-        <aside className="w-[320px] shrink-0 border-r border-vscode-border overflow-y-auto p-4 flex flex-col gap-5">
-          <SectionTitle>Configuration</SectionTitle>
+        {/* Configuration panel (resizable width) */}
+        <aside
+          style={{ width: sidebarWidth }}
+          className="shrink-0 border-r border-vscode-border flex flex-col min-h-0"
+        >
+          <div className="px-3 py-2.5 border-b border-vscode-border-subtle shrink-0">
+            <SectionTitle>{t("common.configuration")}</SectionTitle>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-3">
+            <Section dense title={t("common.key")}>
+              <div className="flex flex-col gap-2">
+                <LabeledSelect
+                  label={t("common.type")}
+                  value={keySerializer}
+                  onChange={(v) => setKeySerializer(v as DeserializerId)}
+                  options={SERIALIZER_IDS.map((id) => ({
+                    value: id,
+                    label: DESERIALIZER_LABELS[id],
+                  }))}
+                />
+                <textarea
+                  value={keyText}
+                  onChange={(e) => setKeyText(e.target.value)}
+                  placeholder={t("producer.keyPlaceholder")}
+                  disabled={randomKeys}
+                  className="bg-vscode-input-bg text-vscode-input-fg border border-vscode-input-border rounded px-2 py-1 text-xs font-mono resize-y min-h-[52px] outline-none focus:border-vscode-focus-ring disabled:opacity-50"
+                />
+                {schemaNeeded(keySerializer) && (
+                  <SchemaInputs
+                    kind={keySerializer}
+                    schema={keySchema}
+                    onSchema={setKeySchema}
+                    protoType={keyProtoType}
+                    onProtoType={setKeyProtoType}
+                  />
+                )}
+              </div>
+            </Section>
 
-          <ConfigGroup label="Key">
-            <LabeledSelect
-              label="Type"
-              value={keySerializer}
-              onChange={(v) => setKeySerializer(v as DeserializerId)}
-              options={SERIALIZER_IDS.map((id) => ({
-                value: id,
-                label: DESERIALIZER_LABELS[id],
-              }))}
-            />
-            <textarea
-              value={keyText}
-              onChange={(e) => setKeyText(e.target.value)}
-              placeholder="Key (boş = null)"
-              disabled={randomKeys}
-              className="bg-vscode-input-bg text-vscode-input-fg border border-vscode-input-border rounded px-2 py-1 text-xs font-mono resize-y min-h-[52px] outline-none focus:border-vscode-accent disabled:opacity-50"
-            />
-            {schemaNeeded(keySerializer) && (
-              <SchemaInputs
-                kind={keySerializer}
-                schema={keySchema}
-                onSchema={setKeySchema}
-                protoType={keyProtoType}
-                onProtoType={setKeyProtoType}
-              />
-            )}
-          </ConfigGroup>
+            <Section dense title={t("common.value")}>
+              <div className="flex flex-col gap-2">
+                <LabeledSelect
+                  label={t("common.type")}
+                  value={valueSerializer}
+                  onChange={(v) => setValueSerializer(v as DeserializerId)}
+                  options={SERIALIZER_IDS.map((id) => ({
+                    value: id,
+                    label: DESERIALIZER_LABELS[id],
+                  }))}
+                />
+                <textarea
+                  value={valueText}
+                  onChange={(e) => setValueText(e.target.value)}
+                  placeholder={
+                    valueSerializer === "json"
+                      ? '{ "field": "value" }'
+                      : t("common.value")
+                  }
+                  disabled={randomValues}
+                  className="bg-vscode-input-bg text-vscode-input-fg border border-vscode-input-border rounded px-2 py-1 text-xs font-mono resize-y min-h-[80px] outline-none focus:border-vscode-focus-ring disabled:opacity-50"
+                />
+                {schemaNeeded(valueSerializer) && (
+                  <SchemaInputs
+                    kind={valueSerializer}
+                    schema={valueSchema}
+                    onSchema={setValueSchema}
+                    protoType={valueProtoType}
+                    onProtoType={setValueProtoType}
+                  />
+                )}
+              </div>
+            </Section>
 
-          <ConfigGroup label="Value">
-            <LabeledSelect
-              label="Type"
-              value={valueSerializer}
-              onChange={(v) => setValueSerializer(v as DeserializerId)}
-              options={SERIALIZER_IDS.map((id) => ({
-                value: id,
-                label: DESERIALIZER_LABELS[id],
-              }))}
-            />
-            <textarea
-              value={valueText}
-              onChange={(e) => setValueText(e.target.value)}
-              placeholder={
-                valueSerializer === "json" ? '{ "field": "value" }' : "Value"
-              }
-              disabled={randomValues}
-              className="bg-vscode-input-bg text-vscode-input-fg border border-vscode-input-border rounded px-2 py-1 text-xs font-mono resize-y min-h-[80px] outline-none focus:border-vscode-accent disabled:opacity-50"
-            />
-            {schemaNeeded(valueSerializer) && (
-              <SchemaInputs
-                kind={valueSerializer}
-                schema={valueSchema}
-                onSchema={setValueSchema}
-                protoType={valueProtoType}
-                onProtoType={setValueProtoType}
-              />
-            )}
-          </ConfigGroup>
+            {/* Headers */}
+            <Section dense title={t("producer.headers")}>
+              <div className="flex flex-col gap-2">
+                {/* Mode toggle: key/value pairs or a JSON object */}
+                <div className="flex rounded overflow-hidden border border-vscode-border self-start">
+                  <button
+                    onClick={() => setHeadersMode("pairs")}
+                    className={`px-3 py-1 text-xs ${
+                      headersMode === "pairs"
+                        ? "bg-vscode-btn-bg text-vscode-btn-fg"
+                        : "text-vscode-fg"
+                    }`}
+                  >
+                    {t("producer.headersPairs")}
+                  </button>
+                  <button
+                    onClick={() => setHeadersMode("json")}
+                    className={`px-3 py-1 text-xs ${
+                      headersMode === "json"
+                        ? "bg-vscode-btn-bg text-vscode-btn-fg"
+                        : "text-vscode-fg"
+                    }`}
+                  >
+                    {t("producer.headersJson")}
+                  </button>
+                </div>
 
-          {/* Headers */}
-          <Collapsible
-            label="Headers"
-            open={showHeaders}
-            onToggle={() => setShowHeaders((v) => !v)}
-          >
-            <div className="flex items-center gap-2">
-              <button
-                onClick={addHeader}
-                className="text-vscode-desc hover:text-vscode-fg text-sm px-1"
-                aria-label="Header ekle"
-              >
-                +
-              </button>
-              <span className="text-[11px] text-vscode-desc">Header ekle</span>
-            </div>
-            {headers.length > 0 && (
-              <div className="flex flex-col gap-1">
-                {headers.map((h, i) => (
-                  <div key={i} className="flex items-center gap-1">
-                    <TextInput
-                      value={h.key}
-                      onChange={(e) => updateHeader(i, { key: e.target.value })}
-                      placeholder="Key"
-                      className="flex-1 font-mono"
+                {headersMode === "pairs" ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={addHeader}
+                        className="text-vscode-desc hover:text-vscode-fg text-sm px-1"
+                        aria-label={t("producer.addHeader")}
+                      >
+                        +
+                      </button>
+                      <span className="text-[11px] text-vscode-desc">
+                        {t("producer.addHeader")}
+                      </span>
+                    </div>
+                    {headers.length > 0 && (
+                      <div className="flex flex-col gap-1">
+                        {headers.map((h, i) => (
+                          <div key={i} className="flex items-center gap-1">
+                            <TextInput
+                              value={h.key}
+                              onChange={(e) =>
+                                updateHeader(i, { key: e.target.value })
+                              }
+                              placeholder={t("common.key")}
+                              className="flex-1 font-mono min-w-0"
+                            />
+                            <TextInput
+                              value={h.value}
+                              onChange={(e) =>
+                                updateHeader(i, { value: e.target.value })
+                              }
+                              placeholder={t("common.value")}
+                              className="flex-1 font-mono min-w-0"
+                            />
+                            <button
+                              onClick={() => removeHeader(i)}
+                              className="text-vscode-desc hover:text-vscode-fg px-1 shrink-0"
+                              aria-label={t("common.remove")}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <textarea
+                      value={headersJson}
+                      onChange={(e) => {
+                        setHeadersJson(e.target.value);
+                        if (headersError) {
+                          setHeadersError(undefined);
+                        }
+                      }}
+                      placeholder={t("producer.headersJsonPlaceholder")}
+                      className="bg-vscode-input-bg text-vscode-input-fg border border-vscode-input-border rounded px-2 py-1 text-xs font-mono resize-y min-h-[72px] outline-none focus:border-vscode-focus-ring"
                     />
-                    <TextInput
-                      value={h.value}
-                      onChange={(e) =>
-                        updateHeader(i, { value: e.target.value })
-                      }
-                      placeholder="Value"
-                      className="flex-1 font-mono"
-                    />
+                    <span className="text-[11px] text-vscode-desc">
+                      {t("producer.headerValueJsonHint")}
+                    </span>
+                    {headersError && (
+                      <span className="text-[11px] text-vscode-danger">
+                        {headersError}
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
+            </Section>
+
+            {/* Flow */}
+            <Section dense title={t("producer.flow")}>
+              <div className="flex flex-col gap-2">
+                <LabeledInput
+                  label={t("producer.recordsAtATime")}
+                  type="number"
+                  value={String(recordsAtATime)}
+                  onChange={(v) => setRecordsAtATime(Math.max(1, Number(v)))}
+                />
+                <label className="flex items-center gap-2 text-xs text-vscode-fg">
+                  <input
+                    type="checkbox"
+                    checked={randomKeys}
+                    onChange={(e) => setRandomKeys(e.target.checked)}
+                  />
+                  {t("producer.generateRandomKeys")}
+                </label>
+                <label className="flex items-center gap-2 text-xs text-vscode-fg">
+                  <input
+                    type="checkbox"
+                    checked={randomValues}
+                    onChange={(e) => setRandomValues(e.target.checked)}
+                  />
+                  {t("producer.generateRandomValues")}
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-vscode-desc w-[70px]">
+                    {t("producer.mode")}
+                  </span>
+                  <div className="flex rounded overflow-hidden border border-vscode-border">
                     <button
-                      onClick={() => removeHeader(i)}
-                      className="text-vscode-desc hover:text-vscode-fg px-1"
-                      aria-label="Kaldır"
+                      onClick={() => setMode("manual")}
+                      className={`px-3 py-1 text-xs ${
+                        mode === "manual"
+                          ? "bg-vscode-btn-bg text-vscode-btn-fg"
+                          : "text-vscode-fg"
+                      }`}
                     >
-                      ✕
+                      {t("producer.modeManual")}
+                    </button>
+                    <button
+                      onClick={() => setMode("auto")}
+                      className={`px-3 py-1 text-xs ${
+                        mode === "auto"
+                          ? "bg-vscode-btn-bg text-vscode-btn-fg"
+                          : "text-vscode-fg"
+                      }`}
+                    >
+                      {t("producer.modeAuto")}
                     </button>
                   </div>
-                ))}
+                </div>
+                {mode === "auto" && (
+                  <span className="text-[11px] text-vscode-desc">
+                    {t("producer.autoModeHint")}
+                  </span>
+                )}
               </div>
-            )}
-          </Collapsible>
+            </Section>
 
-          {/* Flow */}
-          <Collapsible
-            label="Flow"
-            open={showFlow}
-            onToggle={() => setShowFlow((v) => !v)}
-          >
-            <LabeledInput
-              label="Records at a time"
-              type="number"
-              value={String(recordsAtATime)}
-              onChange={(v) => setRecordsAtATime(Math.max(1, Number(v)))}
-            />
-            <label className="flex items-center gap-2 text-xs text-vscode-fg">
-              <input
-                type="checkbox"
-                checked={randomKeys}
-                onChange={(e) => setRandomKeys(e.target.checked)}
-              />
-              Generate random keys
-            </label>
-            <label className="flex items-center gap-2 text-xs text-vscode-fg">
-              <input
-                type="checkbox"
-                checked={randomValues}
-                onChange={(e) => setRandomValues(e.target.checked)}
-              />
-              Generate random values
-            </label>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-vscode-desc w-[70px]">Mode</span>
-              <div className="flex rounded overflow-hidden border border-vscode-border">
-                <button
-                  onClick={() => setMode("manual")}
-                  className={`px-3 py-1 text-xs ${
-                    mode === "manual"
-                      ? "bg-vscode-btn-bg text-vscode-btn-fg"
-                      : "text-vscode-fg"
-                  }`}
-                >
-                  Manual
-                </button>
-                <button
-                  onClick={() => setMode("auto")}
-                  className={`px-3 py-1 text-xs ${
-                    mode === "auto"
-                      ? "bg-vscode-btn-bg text-vscode-btn-fg"
-                      : "text-vscode-fg"
-                  }`}
-                >
-                  Auto
-                </button>
+            {/* Options */}
+            <Section dense title={t("producer.options")}>
+              <div className="flex flex-col gap-2">
+                <LabeledInput
+                  label={t("common.partition")}
+                  type="number"
+                  value={partition}
+                  onChange={setPartition}
+                  placeholder={t("common.all")}
+                />
+                <LabeledSelect
+                  label={t("producer.compression")}
+                  value={compression}
+                  onChange={(v) => setCompression(v as CompressionId)}
+                  options={[
+                    { value: "none", label: t("common.none") },
+                    { value: "gzip", label: t("producer.compressionGzip") },
+                  ]}
+                />
+                <label className="flex items-center gap-2 text-xs text-vscode-fg">
+                  <input
+                    type="checkbox"
+                    checked={idempotent}
+                    onChange={(e) => setIdempotent(e.target.checked)}
+                  />
+                  {t("producer.idempotence")}
+                </label>
               </div>
-            </div>
-            {mode === "auto" && (
-              <span className="text-[11px] text-vscode-desc">
-                Auto modda saniyede bir batch üretilir; "Durdur" ile durdurun.
-              </span>
-            )}
-          </Collapsible>
+            </Section>
+          </div>
 
-          {/* Options */}
-          <Collapsible
-            label="Options"
-            open={showOptions}
-            onToggle={() => setShowOptions((v) => !v)}
-          >
-            <LabeledInput
-              label="Partition"
-              type="number"
-              value={partition}
-              onChange={setPartition}
-              placeholder="All"
-            />
-            <LabeledSelect
-              label="Compression"
-              value={compression}
-              onChange={(v) => setCompression(v as CompressionId)}
-              options={[
-                { value: "none", label: "None" },
-                { value: "gzip", label: "gzip" },
-              ]}
-            />
-            <label className="flex items-center gap-2 text-xs text-vscode-fg">
-              <input
-                type="checkbox"
-                checked={idempotent}
-                onChange={(e) => setIdempotent(e.target.checked)}
-              />
-              Idempotence
-            </label>
-          </Collapsible>
-
-          <div className="mt-auto pt-2">
+          <div className="p-3 border-t border-vscode-border-subtle shrink-0">
             {running ? (
               <Button variant="secondary" onClick={onStop}>
-                ◼ Durdur
+                ◼ {t("common.stop")}
               </Button>
             ) : (
-              <Button onClick={produce}>▷ Produce</Button>
+              <Button onClick={produce}>▷ {t("producer.produce")}</Button>
             )}
           </div>
         </aside>
+        <ResizeHandle {...separatorProps} />
 
         {/* Data panel */}
-        <main className="flex-1 min-w-0 flex flex-col">
+        <main className="flex-1 min-w-0 min-h-0 flex flex-col">
           <div className="px-4 py-2.5 border-b border-vscode-border flex items-center justify-between">
-            <SectionTitle>Data</SectionTitle>
+            <SectionTitle>{t("common.data")}</SectionTitle>
             <span className="text-[11px] text-vscode-desc">
-              {filtered.length.toLocaleString()} /{" "}
-              {records.length.toLocaleString()} satır
+              {t("consumer.filteredRows", {
+                filtered: filtered.length.toLocaleString(),
+                total: records.length.toLocaleString(),
+              })}
             </span>
           </div>
 
           <div className="text-xs border-b border-vscode-border">
             <div className="grid grid-cols-[1.5fr_1.3fr_1.3fr_2.5fr_70px_80px] gap-2 px-3 py-1.5 text-vscode-desc font-medium">
-              <span>Topic</span>
-              <span>Timestamp</span>
-              <span>Key</span>
-              <span>Value</span>
-              <span>Partition</span>
-              <span>Duration</span>
+              <span>{t("common.topic")}</span>
+              <span>{t("common.timestamp")}</span>
+              <span>{t("common.key")}</span>
+              <span>{t("common.value")}</span>
+              <span>{t("common.partition")}</span>
+              <span>{t("producer.duration")}</span>
             </div>
             <div className="grid grid-cols-[1.5fr_1.3fr_1.3fr_2.5fr_70px_80px] gap-2 px-3 pb-1.5">
               <ColFilter
@@ -438,12 +564,11 @@ export default function ProducerView({
               setScrollTop(e.currentTarget.scrollTop);
               setViewportH(e.currentTarget.clientHeight);
             }}
-            className="flex-1 overflow-y-auto"
+            className="flex-1 min-h-0 overflow-y-auto"
           >
             {total === 0 ? (
               <div className="text-vscode-desc text-sm p-8 text-center">
-                Nothing to show. Soldan mesajı hazırlayıp "Produce" ile
-                gönderin.
+                {t("producer.empty")}
               </div>
             ) : (
               <div style={{ height: total * ROW_HEIGHT, position: "relative" }}>
@@ -502,10 +627,20 @@ export default function ProducerView({
           )}
 
           <div className="px-4 py-1.5 border-t border-vscode-border text-[11px] text-vscode-desc flex items-center gap-4 font-mono">
-            <span>records: {produced.toLocaleString()}</span>
-            <span>records size: {formatBytes(totalBytes)}</span>
-            <span>records/s: {rate}</span>
-            <span>elapsed: {formatElapsed(elapsedMs)}</span>
+            <span>
+              {t("consumer.stats.records", {
+                count: produced.toLocaleString(),
+              })}
+            </span>
+            <span>
+              {t("consumer.stats.recordsSize", {
+                size: formatBytes(totalBytes),
+              })}
+            </span>
+            <span>{t("consumer.stats.recordsPerSecond", { rate })}</span>
+            <span>
+              {t("common.elapsed", { elapsed: formatElapsed(elapsedMs) })}
+            </span>
             {status?.error && (
               <span style={{ color: "var(--vscode-errorForeground)" }}>
                 {status.error}
@@ -524,45 +659,6 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ConfigGroup({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-xs font-semibold text-vscode-fg">{label}</span>
-      <div className="flex flex-col gap-2 pl-1">{children}</div>
-    </div>
-  );
-}
-
-function Collapsible({
-  label,
-  open,
-  onToggle,
-  children,
-}: {
-  label: string;
-  open: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <button
-        onClick={onToggle}
-        className="flex items-center gap-1 text-xs font-semibold text-vscode-fg"
-      >
-        <span>{open ? "▾" : "▸"}</span> {label}
-      </button>
-      {open && <div className="flex flex-col gap-2 pl-1">{children}</div>}
-    </div>
-  );
-}
-
 function LabeledSelect({
   label,
   value,
@@ -575,7 +671,7 @@ function LabeledSelect({
   options: { value: string; label: string }[];
 }) {
   return (
-    <label className="grid grid-cols-[70px_1fr] items-center gap-2">
+    <label className="flex flex-col gap-1">
       <span className="text-xs text-vscode-desc">{label}</span>
       <Select value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (
@@ -602,8 +698,8 @@ function LabeledInput({
   placeholder?: string;
 }) {
   return (
-    <label className="grid grid-cols-[70px_1fr] items-center gap-2">
-      <span className="text-xs text-vscode-desc">{label}</span>
+    <label className="flex flex-col gap-1">
+      <span className="text-xs text-vscode-desc break-all">{label}</span>
       <TextInput
         type={type}
         value={value}
@@ -627,6 +723,8 @@ function SchemaInputs({
   protoType: string;
   onProtoType: (v: string) => void;
 }) {
+  const t = useT();
+
   return (
     <div className="flex flex-col gap-2">
       <textarea
@@ -634,8 +732,8 @@ function SchemaInputs({
         onChange={(e) => onSchema(e.target.value)}
         placeholder={
           kind === "avro"
-            ? '{"type":"record","name":"...","fields":[...]}'
-            : 'syntax = "proto3"; message M { ... }'
+            ? t("consumer.avroSchemaPlaceholder")
+            : t("consumer.protobufSchemaPlaceholder")
         }
         className="bg-vscode-input-bg text-vscode-input-fg border border-vscode-input-border rounded px-2 py-1 text-xs font-mono resize-y min-h-[70px] outline-none focus:border-vscode-accent"
       />
@@ -643,7 +741,7 @@ function SchemaInputs({
         <TextInput
           value={protoType}
           onChange={(e) => onProtoType(e.target.value)}
-          placeholder="Mesaj tipi (örn. paket.Mesaj)"
+          placeholder={t("consumer.protoTypePlaceholder")}
           className="font-mono"
         />
       )}
@@ -675,60 +773,61 @@ function RecordDetail({
   record: ProducedRecord;
   onClose: () => void;
 }) {
+  const t = useT();
+
   return (
-    <div className="border-t border-vscode-border bg-vscode-input-bg/20 max-h-[40%] overflow-auto">
-      <div className="flex items-center justify-between px-4 py-1.5 border-b border-vscode-border">
-        <div className="flex items-center gap-4 text-[11px] text-vscode-desc font-mono">
-          <span>partition {record.partition}</span>
-          <span>offset {record.offset}</span>
-          <span>{formatTs(record.timestamp)}</span>
-          <span>{record.durationMs}ms</span>
-          <span>{record.size} B</span>
+    <div className="border-t border-vscode-border-strong bg-vscode-surface-raised max-h-[45%] overflow-auto flex flex-col">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-vscode-border-subtle bg-vscode-surface-raised sticky top-0 z-10">
+        <div className="flex items-center gap-2 flex-wrap">
+          <MetaChip label={t("common.partition")} value={record.partition} />
+          <MetaChip label={t("common.offset")} value={record.offset} />
+          <MetaChip label="ts" value={formatTs(record.timestamp)} />
+          <MetaChip label="dur" value={`${record.durationMs}ms`} />
+          <MetaChip label="size" value={`${record.size} B`} />
         </div>
         <button
           onClick={onClose}
-          className="text-vscode-desc hover:text-vscode-fg"
-          aria-label="Kapat"
+          className="text-vscode-desc hover:text-vscode-fg w-6 h-6 flex items-center justify-center rounded hover:bg-vscode-surface-hover"
+          aria-label={t("common.close")}
         >
           ✕
         </button>
       </div>
       <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
         {record.error && (
-          <div
-            className="lg:col-span-2 text-xs"
-            style={{ color: "var(--vscode-errorForeground)" }}
-          >
+          <div className="lg:col-span-2 text-xs text-vscode-danger rounded-md border border-vscode-danger px-3 py-2">
             {record.error}
           </div>
         )}
-        <DetailBlock title="Key" text={record.key} />
-        <DetailBlock title="Value" text={record.value} />
+        <FieldBlock title={t("common.key")} text={record.key} />
+        <FieldBlock title={t("common.value")} text={record.value} />
+        {record.headers.length > 0 && (
+          <div className="flex flex-col gap-1.5 lg:col-span-2">
+            <span className="text-xs font-semibold text-vscode-heading-fg">
+              {t("producer.headers")}
+            </span>
+            <div className="flex flex-col divide-y divide-vscode-border-subtle rounded-md border border-vscode-border-subtle bg-vscode-surface overflow-hidden">
+              {record.headers.map((h, i) => (
+                <div
+                  key={i}
+                  className="grid grid-cols-[minmax(110px,1fr)_2fr] gap-2 px-3 py-1.5 text-xs font-mono break-all"
+                >
+                  <span className="text-vscode-fg font-semibold">
+                    {h.key || "—"}
+                  </span>
+                  <span className="text-vscode-desc">{h.value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function DetailBlock({
-  title,
-  text,
-}: {
-  title: string;
-  text: string | null;
-}) {
-  return (
-    <div className="flex flex-col gap-1 min-w-0">
-      <span className="text-xs font-semibold text-vscode-desc uppercase tracking-wide">
-        {title}
-      </span>
-      <pre className="text-xs font-mono bg-vscode-input-bg/40 border border-vscode-border rounded p-2 m-0 whitespace-pre-wrap break-all">
-        {text === null ? "null" : text}
-      </pre>
-    </div>
-  );
-}
-
 function StatusPill({ status }: { status?: ProduceStatus }) {
+  const t = useT();
   const state = status?.state ?? "idle";
   const color =
     state === "running" || state === "producing"
@@ -738,14 +837,14 @@ function StatusPill({ status }: { status?: ProduceStatus }) {
       : "var(--vscode-descriptionForeground)";
   const label =
     state === "running"
-      ? "Auto"
+      ? t("producer.modeAuto")
       : state === "producing"
-      ? "Gönderiliyor"
+      ? t("producer.status.producing")
       : state === "stopped"
-      ? "Durduruldu"
+      ? t("status.stopped")
       : state === "error"
-      ? "Hata"
-      : "Hazır";
+      ? t("status.error")
+      : t("status.ready");
   return (
     <span
       className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full border"

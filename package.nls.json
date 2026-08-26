@@ -1,0 +1,20 @@
+{
+  "view.clusters.name": "Clusters",
+  "view.clusters.contextualTitle": "StreamLens Clusters",
+  "viewsWelcome.clusters.contents": "No Kafka cluster connected yet.\n[Add Cluster](command:streamlens.addCluster)\n\nManage your clusters, topics and consumer groups with StreamLens.",
+  "cmd.showPanel.title": "StreamLens: Open Panel",
+  "cmd.addCluster.title": "Add Cluster",
+  "cmd.refresh.title": "Refresh",
+  "cmd.connectCluster.title": "Connect",
+  "cmd.disconnectCluster.title": "Disconnect",
+  "cmd.editCluster.title": "Edit",
+  "cmd.deleteCluster.title": "Delete",
+  "cmd.showClusterOverview.title": "Overview",
+  "cmd.createTopic.title": "Create Topic",
+  "cmd.deleteTopic.title": "Delete Topic",
+  "cmd.openTopicDetail.title": "Topic Detail",
+  "cmd.consumeMessages.title": "Create Consumer",
+  "cmd.produceMessages.title": "Create Producer",
+  "cmd.openGroupDetail.title": "Consumer Group Detail",
+  "cmd.deleteConsumerGroup.title": "Delete Consumer Group"
+}

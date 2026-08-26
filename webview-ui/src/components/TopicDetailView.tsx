@@ -5,14 +5,15 @@ import type {
   TopicDetail,
 } from "../../../shared/topic";
 import { vscode } from "../vscode";
+import { useT } from "../i18n";
 import { Banner, Button, Card, TextInput } from "./ui";
 
-const SOURCE_LABEL: Record<TopicConfigEntry["source"], string> = {
-  topic: "topic",
-  "dynamic-broker": "broker (dinamik)",
-  "static-broker": "broker (statik)",
-  default: "varsayılan",
-  unknown: "bilinmiyor",
+const SOURCE_LABEL_KEY: Record<TopicConfigEntry["source"], string> = {
+  topic: "topic.configSource.topic",
+  "dynamic-broker": "topic.configSource.dynamicBroker",
+  "static-broker": "topic.configSource.staticBroker",
+  default: "topic.configSource.default",
+  unknown: "topic.configSource.unknown",
 };
 
 export default function TopicDetailView({
@@ -26,8 +27,11 @@ export default function TopicDetailView({
   detail?: TopicDetail;
   result?: TopicActionResult;
 }) {
+  const t = useT();
   // Local edits to config values, keyed by config name.
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [configFilter, setConfigFilter] = useState("");
+  const [overriddenOnly, setOverriddenOnly] = useState(false);
 
   const original = useMemo(() => {
     const map: Record<string, string> = {};
@@ -45,9 +49,31 @@ export default function TopicDetailView({
     [edits, original]
   );
 
+  const filteredConfigs = useMemo(() => {
+    if (!detail) {
+      return [];
+    }
+    const q = configFilter.trim().toLowerCase();
+    return detail.configs.filter((c) => {
+      if (overriddenOnly && c.source === "default") {
+        return false;
+      }
+      if (q === "") {
+        return true;
+      }
+      return (
+        c.name.toLowerCase().includes(q) ||
+        (c.value ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [detail, configFilter, overriddenOnly]);
+
   if (!detail || detail.name !== topic) {
     return (
-      <div className="text-vscode-desc text-sm">Topic detayı yükleniyor…</div>
+      <div className="flex items-center gap-2 text-vscode-desc text-sm">
+        <span className="inline-block w-3 h-3 rounded-full border-2 border-vscode-border border-t-vscode-accent animate-spin" />
+        {t("topic.loading")}
+      </div>
     );
   }
 
@@ -74,59 +100,136 @@ export default function TopicDetailView({
       payload: { clusterId, topic },
     });
 
+  const replicationFactor = detail.partitions[0]?.replicas.length ?? 0;
+  const anyUnderReplicated = detail.partitions.some(
+    (p) => p.isr.length < p.replicas.length
+  );
+  const overriddenCount = detail.configs.filter(
+    (c) => c.source !== "default"
+  ).length;
+
   return (
-    <div className="flex flex-col gap-5 max-w-4xl">
-      <header className="flex items-center justify-between border-b border-vscode-border pb-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <h1 className="text-xl font-semibold m-0 font-mono truncate">
-            {detail.name}
-          </h1>
-          {detail.isInternal && (
-            <span className="text-[11px] uppercase tracking-wide px-2 py-0.5 rounded-full border border-vscode-border text-vscode-desc">
-              internal
+    <div className="flex flex-col gap-6 max-w-4xl">
+      {/* Hero header */}
+      <header className="relative overflow-hidden rounded-xl border border-vscode-border-strong bg-vscode-surface-raised p-5">
+        <span
+          className="absolute left-0 top-0 h-full w-1.5"
+          style={{
+            backgroundColor: anyUnderReplicated
+              ? "var(--vscode-errorForeground)"
+              : "var(--vscode-charts-green)",
+          }}
+        />
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="shrink-0 w-11 h-11 rounded-lg flex items-center justify-center text-lg"
+              style={{
+                backgroundColor: "var(--vscode-badge-background)",
+                color: "var(--vscode-badge-foreground)",
+              }}
+              aria-hidden="true"
+            >
+              {detail.isInternal ? "🔒" : "📮"}
             </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button variant="secondary" onClick={refresh}>
-            Yenile
-          </Button>
-          {!detail.isInternal && (
-            <Button variant="secondary" onClick={remove}>
-              Sil
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold m-0 font-mono truncate">
+                {detail.name}
+              </h1>
+              <div className="mt-1 flex items-center gap-2 flex-wrap">
+                {detail.isInternal && (
+                  <span className="text-[11px] uppercase tracking-wide px-2 py-0.5 rounded-full border border-vscode-border-subtle text-vscode-desc">
+                    {t("topic.internal")}
+                  </span>
+                )}
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border"
+                  style={{
+                    borderColor: anyUnderReplicated
+                      ? "var(--vscode-errorForeground)"
+                      : "var(--vscode-charts-green)",
+                    color: anyUnderReplicated
+                      ? "var(--vscode-errorForeground)"
+                      : "var(--vscode-charts-green)",
+                  }}
+                >
+                  {anyUnderReplicated
+                    ? `⚠ ${t("topic.underReplicated")}`
+                    : `● ${t("topic.healthy")}`}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant="secondary" onClick={refresh}>
+              {t("common.refresh")}
             </Button>
-          )}
+            {!detail.isInternal && (
+              <Button variant="secondary" onClick={remove}>
+                {t("common.delete")}
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 
       {result && <Banner ok={result.ok}>{result.message}</Banner>}
 
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card title="Partition" value={detail.partitions.length} />
         <Card
-          title="Replication Factor"
-          value={detail.partitions[0]?.replicas.length ?? 0}
+          title={t("common.partition")}
+          value={detail.partitions.length}
+          icon="🧩"
+          accent="var(--vscode-charts-blue)"
         />
-        <Card title="Toplam Mesaj" value={detail.totalMessages.toLocaleString()} />
-        <Card title="Config" value={detail.configs.length} />
+        <Card
+          title={t("createTopic.replicationFactor")}
+          value={replicationFactor}
+          icon="📑"
+          accent="var(--vscode-charts-purple)"
+        />
+        <Card
+          title={t("topic.totalMessages")}
+          value={detail.totalMessages.toLocaleString()}
+          icon="✉"
+          accent="var(--vscode-charts-green)"
+        />
+        <Card
+          title={t("topic.config")}
+          value={detail.configs.length}
+          icon="⚙"
+          accent="var(--vscode-charts-yellow)"
+        />
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold m-0 text-vscode-desc uppercase tracking-wide">
-          Partition Detayları
-        </h2>
+      {/* Partition details */}
+      <section className="rounded-xl border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-vscode-border-subtle flex items-center justify-between">
+          <h2 className="text-sm font-semibold m-0 text-vscode-heading-fg">
+            {t("topic.partitionDetails")}
+          </h2>
+          <span className="text-[11px] text-vscode-desc">
+            {detail.partitions.length}
+          </span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse">
             <thead>
-              <tr className="text-left text-vscode-desc border-b border-vscode-border">
-                <th className="py-2 pr-4 font-medium">Partition</th>
-                <th className="py-2 pr-4 font-medium">Leader</th>
-                <th className="py-2 pr-4 font-medium">Replicas</th>
-                <th className="py-2 pr-4 font-medium">ISR</th>
-                <th className="py-2 pr-4 font-medium">Offline</th>
-                <th className="py-2 pr-4 font-medium">Low</th>
-                <th className="py-2 pr-4 font-medium">High</th>
-                <th className="py-2 font-medium">Mesaj</th>
+              <tr className="text-left text-vscode-desc bg-vscode-surface">
+                <th className="py-2 px-4 font-medium">{t("common.partition")}</th>
+                <th className="py-2 px-4 font-medium">{t("topic.leader")}</th>
+                <th className="py-2 px-4 font-medium">{t("topic.replicas")}</th>
+                <th className="py-2 px-4 font-medium">{t("topic.isr")}</th>
+                <th className="py-2 px-4 font-medium">{t("topic.offline")}</th>
+                <th className="py-2 px-4 font-medium text-right">
+                  {t("topic.low")}
+                </th>
+                <th className="py-2 px-4 font-medium text-right">
+                  {t("topic.high")}
+                </th>
+                <th className="py-2 px-4 font-medium text-right">
+                  {t("topic.message")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -135,15 +238,15 @@ export default function TopicDetailView({
                 return (
                   <tr
                     key={p.partition}
-                    className="border-b border-vscode-border/50 hover:bg-vscode-list-hover"
+                    className="border-t border-vscode-border-subtle hover:bg-vscode-surface-hover transition-colors"
                   >
-                    <td className="py-2 pr-4 font-mono">{p.partition}</td>
-                    <td className="py-2 pr-4 font-mono">{p.leader}</td>
-                    <td className="py-2 pr-4 font-mono">
+                    <td className="py-2 px-4 font-mono">{p.partition}</td>
+                    <td className="py-2 px-4 font-mono">{p.leader}</td>
+                    <td className="py-2 px-4 font-mono">
                       {p.replicas.join(", ")}
                     </td>
                     <td
-                      className="py-2 pr-4 font-mono"
+                      className="py-2 px-4 font-mono"
                       style={
                         underReplicated
                           ? { color: "var(--vscode-errorForeground)" }
@@ -151,15 +254,16 @@ export default function TopicDetailView({
                       }
                     >
                       {p.isr.join(", ")}
+                      {underReplicated && " ⚠"}
                     </td>
-                    <td className="py-2 pr-4 font-mono">
+                    <td className="py-2 px-4 font-mono">
                       {p.offlineReplicas.length
                         ? p.offlineReplicas.join(", ")
                         : "—"}
                     </td>
-                    <td className="py-2 pr-4 font-mono">{p.low}</td>
-                    <td className="py-2 pr-4 font-mono">{p.high}</td>
-                    <td className="py-2 font-mono">
+                    <td className="py-2 px-4 font-mono text-right">{p.low}</td>
+                    <td className="py-2 px-4 font-mono text-right">{p.high}</td>
+                    <td className="py-2 px-4 font-mono text-right">
                       {p.messageCount.toLocaleString()}
                     </td>
                   </tr>
@@ -170,81 +274,153 @@ export default function TopicDetailView({
         </div>
       </section>
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold m-0 text-vscode-desc uppercase tracking-wide">
-            Konfigürasyon
-          </h2>
+      {/* Configuration */}
+      <section className="rounded-xl border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-vscode-border-subtle flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold m-0 text-vscode-heading-fg">
+              {t("topic.configuration")}
+            </h2>
+            {overriddenCount > 0 && (
+              <span
+                className="text-[10px] font-medium px-1.5 py-0.5 rounded-full"
+                style={{
+                  backgroundColor: "var(--vscode-badge-background)",
+                  color: "var(--vscode-badge-foreground)",
+                }}
+              >
+                {overriddenCount} {t("topic.overridden")}
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             {changes.length > 0 && (
               <span className="text-xs text-vscode-desc">
-                {changes.length} değişiklik
+                {t("topic.changesCount", { count: changes.length })}
               </span>
             )}
             <Button onClick={saveConfig} disabled={changes.length === 0}>
-              Kaydet
+              {t("common.save")}
             </Button>
           </div>
         </div>
+
+        {/* Filter bar */}
+        <div className="px-4 py-2 border-b border-vscode-border-subtle flex items-center gap-3 flex-wrap">
+          <TextInput
+            value={configFilter}
+            onChange={(e) => setConfigFilter(e.target.value)}
+            placeholder={t("topic.searchConfig")}
+            className="flex-1 min-w-[160px] font-mono"
+          />
+          <label className="flex items-center gap-2 text-xs text-vscode-desc whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={overriddenOnly}
+              onChange={(e) => setOverriddenOnly(e.target.checked)}
+            />
+            {t("topic.overriddenOnly")}
+          </label>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse">
             <thead>
-              <tr className="text-left text-vscode-desc border-b border-vscode-border">
-                <th className="py-2 pr-4 font-medium w-1/3">Anahtar</th>
-                <th className="py-2 pr-4 font-medium">Değer</th>
-                <th className="py-2 font-medium">Kaynak</th>
+              <tr className="text-left text-vscode-desc bg-vscode-surface">
+                <th className="py-2 px-4 font-medium w-1/3">
+                  {t("common.key")}
+                </th>
+                <th className="py-2 px-4 font-medium">{t("common.value")}</th>
+                <th className="py-2 px-4 font-medium">{t("topic.source")}</th>
               </tr>
             </thead>
             <tbody>
-              {detail.configs.map((c) => {
-                const value = edits[c.name] ?? c.value ?? "";
-                const changed = value !== (original[c.name] ?? "");
-                return (
-                  <tr
-                    key={c.name}
-                    className="border-b border-vscode-border/50 align-top"
+              {filteredConfigs.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={3}
+                    className="py-6 px-4 text-center text-vscode-desc text-sm"
                   >
-                    <td className="py-2 pr-4 font-mono break-all">
-                      {c.name}
-                      {c.isReadOnly && (
-                        <span className="ml-1 text-[10px] text-vscode-desc">
-                          (salt-okunur)
+                    {t("topic.noConfigMatch")}
+                  </td>
+                </tr>
+              ) : (
+                filteredConfigs.map((c) => {
+                  const value = edits[c.name] ?? c.value ?? "";
+                  const changed = value !== (original[c.name] ?? "");
+                  const overridden = c.source !== "default";
+                  return (
+                    <tr
+                      key={c.name}
+                      className="border-t border-vscode-border-subtle align-top hover:bg-vscode-surface-hover transition-colors"
+                    >
+                      <td className="py-2 px-4 font-mono break-all">
+                        <span className="flex items-center gap-1.5">
+                          {overridden && (
+                            <span
+                              className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{
+                                backgroundColor: "var(--vscode-charts-yellow)",
+                              }}
+                              title={t("topic.overridden")}
+                            />
+                          )}
+                          {c.name}
                         </span>
-                      )}
-                    </td>
-                    <td className="py-2 pr-4">
-                      {c.isReadOnly ? (
-                        <span className="font-mono break-all text-vscode-desc">
-                          {c.isSensitive ? "••••••" : c.value || "—"}
-                        </span>
-                      ) : (
-                        <TextInput
-                          value={value}
-                          className={`w-full font-mono ${
-                            changed ? "border-vscode-accent" : ""
-                          }`}
-                          onChange={(e) =>
-                            setEdits((prev) => ({
-                              ...prev,
-                              [c.name]: e.target.value,
-                            }))
+                        {c.isReadOnly && (
+                          <span className="ml-1 text-[10px] text-vscode-desc">
+                            {t("topic.readOnly")}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2 px-4">
+                        {c.isReadOnly ? (
+                          <span className="font-mono break-all text-vscode-desc">
+                            {c.isSensitive ? "••••••" : c.value || "—"}
+                          </span>
+                        ) : (
+                          <TextInput
+                            value={value}
+                            className={`w-full font-mono ${
+                              changed ? "border-vscode-accent" : ""
+                            }`}
+                            onChange={(e) =>
+                              setEdits((prev) => ({
+                                ...prev,
+                                [c.name]: e.target.value,
+                              }))
+                            }
+                          />
+                        )}
+                      </td>
+                      <td className="py-2 px-4 whitespace-nowrap">
+                        <span
+                          className="text-[10px] px-1.5 py-0.5 rounded"
+                          style={
+                            overridden
+                              ? {
+                                  backgroundColor:
+                                    "var(--vscode-badge-background)",
+                                  color: "var(--vscode-badge-foreground)",
+                                }
+                              : { color: "var(--vscode-descriptionForeground)" }
                           }
-                        />
-                      )}
-                    </td>
-                    <td className="py-2 text-xs text-vscode-desc whitespace-nowrap">
-                      {SOURCE_LABEL[c.source]}
-                    </td>
-                  </tr>
-                );
-              })}
+                        >
+                          {t(SOURCE_LABEL_KEY[c.source])}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
         {changes.length > 0 && (
-          <p className="text-[11px] text-vscode-desc m-0">
-            Kaydet'e basıldığında yalnızca değişen{" "}
-            {changes.map((c) => c.name).join(", ")} anahtarları uygulanır.
+          <p className="text-[11px] text-vscode-desc m-0 px-4 py-2 border-t border-vscode-border-subtle">
+            {t("topic.changedKeysApplied", {
+              keys: changes.map((c) => c.name).join(", "),
+            })}
           </p>
         )}
       </section>

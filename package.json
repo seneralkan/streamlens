@@ -2,6 +2,7 @@
   "name": "streamlens",
   "displayName": "StreamLens",
   "description": "Open source Kafka UI for VS Code — cluster management, topic browser, consumer groups, producer/consumer, schema registry and more.",
+  "icon": "resources/icon.png",
   "version": "0.0.1",
   "publisher": "streamlens",
   "license": "MIT",
@@ -25,6 +26,7 @@
     "producer"
   ],
   "main": "./dist/extension.js",
+  "l10n": "./l10n",
   "activationEvents": [],
   "contributes": {
     "viewsContainers": {
@@ -40,105 +42,105 @@
       "streamlens": [
         {
           "id": "streamlens.clusters",
-          "name": "Clusters",
+          "name": "%view.clusters.name%",
           "icon": "resources/streamlens.svg",
-          "contextualTitle": "StreamLens Clusters"
+          "contextualTitle": "%view.clusters.contextualTitle%"
         }
       ]
     },
     "viewsWelcome": [
       {
         "view": "streamlens.clusters",
-        "contents": "Henüz bağlı bir Kafka cluster'ı yok.\n[Cluster Ekle](command:streamlens.addCluster)\n\nStreamLens ile cluster'larınızı, topic'lerinizi ve consumer group'larınızı yönetin."
+        "contents": "%viewsWelcome.clusters.contents%"
       }
     ],
     "commands": [
       {
         "command": "streamlens.showPanel",
-        "title": "StreamLens: Paneli Aç",
+        "title": "%cmd.showPanel.title%",
         "category": "StreamLens"
       },
       {
         "command": "streamlens.addCluster",
-        "title": "Cluster Ekle",
+        "title": "%cmd.addCluster.title%",
         "category": "StreamLens",
         "icon": "$(add)"
       },
       {
         "command": "streamlens.refresh",
-        "title": "Yenile",
+        "title": "%cmd.refresh.title%",
         "category": "StreamLens",
         "icon": "$(refresh)"
       },
       {
         "command": "streamlens.connectCluster",
-        "title": "Bağlan",
+        "title": "%cmd.connectCluster.title%",
         "category": "StreamLens",
         "icon": "$(plug)"
       },
       {
         "command": "streamlens.disconnectCluster",
-        "title": "Bağlantıyı Kes",
+        "title": "%cmd.disconnectCluster.title%",
         "category": "StreamLens",
         "icon": "$(debug-disconnect)"
       },
       {
         "command": "streamlens.editCluster",
-        "title": "Düzenle",
+        "title": "%cmd.editCluster.title%",
         "category": "StreamLens",
         "icon": "$(edit)"
       },
       {
         "command": "streamlens.deleteCluster",
-        "title": "Sil",
+        "title": "%cmd.deleteCluster.title%",
         "category": "StreamLens",
         "icon": "$(trash)"
       },
       {
         "command": "streamlens.showClusterOverview",
-        "title": "Genel Bakış",
+        "title": "%cmd.showClusterOverview.title%",
         "category": "StreamLens",
         "icon": "$(dashboard)"
       },
       {
         "command": "streamlens.createTopic",
-        "title": "Topic Oluştur",
+        "title": "%cmd.createTopic.title%",
         "category": "StreamLens",
         "icon": "$(add)"
       },
       {
         "command": "streamlens.deleteTopic",
-        "title": "Topic'i Sil",
+        "title": "%cmd.deleteTopic.title%",
         "category": "StreamLens",
         "icon": "$(trash)"
       },
       {
         "command": "streamlens.openTopicDetail",
-        "title": "Topic Detayı",
+        "title": "%cmd.openTopicDetail.title%",
         "category": "StreamLens",
         "icon": "$(open-preview)"
       },
       {
         "command": "streamlens.consumeMessages",
-        "title": "Consumer Oluştur",
+        "title": "%cmd.consumeMessages.title%",
         "category": "StreamLens",
         "icon": "$(add)"
       },
       {
         "command": "streamlens.produceMessages",
-        "title": "Producer Oluştur",
+        "title": "%cmd.produceMessages.title%",
         "category": "StreamLens",
         "icon": "$(arrow-up)"
       },
       {
         "command": "streamlens.openGroupDetail",
-        "title": "Consumer Group Detayı",
+        "title": "%cmd.openGroupDetail.title%",
         "category": "StreamLens",
         "icon": "$(open-preview)"
       },
       {
         "command": "streamlens.deleteConsumerGroup",
-        "title": "Consumer Group'u Sil",
+        "title": "%cmd.deleteConsumerGroup.title%",
         "category": "StreamLens",
         "icon": "$(trash)"
       }

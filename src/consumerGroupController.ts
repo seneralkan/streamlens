@@ -1,4 +1,5 @@
 import type { Admin } from "kafkajs";
+import { l10n } from "vscode";
 import type { ClusterManager } from "./kafka/clusterManager";
 import type {
   ConsumerGroupDetail,
@@ -27,7 +28,7 @@ export class ConsumerGroupController {
   private requireAdmin(clusterId: string): Admin {
     const admin = this.manager.getAdmin(clusterId);
     if (!admin) {
-      throw new Error("Cluster bağlı değil. Önce bağlanın.");
+      throw new Error(l10n.t("Cluster is not connected. Connect first."));
     }
     return admin;
   }
@@ -66,7 +67,12 @@ export class ConsumerGroupController {
       const count = await applyOffsetReset(admin, req);
       return {
         ok: true,
-        message: `${req.topic} için ${count} partition sıfırlandı (${req.mode}).`,
+        message: l10n.t(
+          "{0} partitions reset for {1} ({2}).",
+          count,
+          req.topic,
+          req.mode
+        ),
         groupId: req.groupId,
       };
     } catch (err) {
@@ -78,7 +84,10 @@ export class ConsumerGroupController {
     try {
       const admin = this.requireAdmin(clusterId);
       await deleteConsumerGroup(admin, groupId);
-      return { ok: true, message: `Consumer group silindi: ${groupId}` };
+      return {
+        ok: true,
+        message: l10n.t("Consumer group deleted: {0}", groupId),
+      };
     } catch (err) {
       return { ok: false, message: toMessage(err) };
     }

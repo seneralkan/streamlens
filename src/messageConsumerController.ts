@@ -1,4 +1,5 @@
 import type { ClusterManager } from "./kafka/clusterManager";
+import { l10n } from "vscode";
 import type { ConsumeOptions } from "../shared/message";
 import {
   MessageConsumerSession,
@@ -25,23 +26,31 @@ export class MessageConsumerController {
     const kafka = this.manager.getKafka(options.clusterId);
     const admin = this.manager.getAdmin(options.clusterId);
     if (!kafka || !admin) {
-      throw new Error("Cluster bağlı değil. Önce bağlanın.");
+      throw new Error(l10n.t("Cluster is not connected. Connect first."));
     }
 
-    this.session = new MessageConsumerSession(
-      kafka,
-      admin,
-      options,
-      callbacks
-    );
-    await this.session.start();
+    const session = new MessageConsumerSession(kafka, admin, options, callbacks);
+    this.session = session;
+    try {
+      await session.start();
+    } catch (err) {
+      if (this.session === session) {
+        this.session = undefined;
+      }
+      throw err;
+    }
+    // If stop() ran during async startup, this session was orphaned — make sure
+    // it is actually torn down so it does not keep streaming.
+    if (this.session !== session) {
+      await session.stop();
+    }
   }
 
   /** Stops the active session, if any. */
   async stop(): Promise<void> {
-    if (this.session) {
-      const session = this.session;
-      this.session = undefined;
+    const session = this.session;
+    this.session = undefined;
+    if (session) {
       await session.stop();
     }
   }

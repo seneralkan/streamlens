@@ -23,11 +23,11 @@ const STATUS_ICON: Record<
   connected: {
     icon: "server-environment",
     color: "charts.green",
-    label: "Bağlı",
+    label: "Connected",
   },
-  connecting: { icon: "loading~spin", label: "Bağlanıyor" },
-  disconnected: { icon: "server", label: "Bağlı değil" },
-  error: { icon: "error", color: "charts.red", label: "Hata" },
+  connecting: { icon: "loading~spin", label: "Connecting" },
+  disconnected: { icon: "server", label: "Not connected" },
+  error: { icon: "error", color: "charts.red", label: "Error" },
 };
 
 /** A configured cluster. Its collapsible state exposes category children. */
@@ -39,7 +39,8 @@ export class ClusterTreeItem extends vscode.TreeItem {
     super(connection.name, vscode.TreeItemCollapsibleState.Collapsed);
     const meta = STATUS_ICON[status];
     this.id = connection.id;
-    this.description = `${connection.brokers.join(", ")} · ${meta.label}`;
+    const statusLabel = vscode.l10n.t(meta.label);
+    this.description = `${connection.brokers.join(", ")} · ${statusLabel}`;
     this.contextValue =
       status === "connected"
         ? "streamlens.cluster.connected"
@@ -50,8 +51,8 @@ export class ClusterTreeItem extends vscode.TreeItem {
     );
     this.tooltip = new vscode.MarkdownString(
       `**${connection.name}**\n\n` +
-        `Protokol: ${connection.securityProtocol}\n\n` +
-        `Durum: ${meta.label}`
+        `${vscode.l10n.t("Protocol")}: ${connection.securityProtocol}\n\n` +
+        `${vscode.l10n.t("Status")}: ${statusLabel}`
     );
   }
 }
@@ -108,7 +109,7 @@ export class TopicTreeItem extends vscode.TreeItem {
     this.tooltip = topic.name;
     this.command = {
       command: "streamlens.openTopicDetail",
-      title: "Topic Detayı",
+      title: vscode.l10n.t("Topic Detail"),
       arguments: [this],
     };
   }
@@ -126,7 +127,7 @@ export class ConsumerGroupTreeItem extends vscode.TreeItem {
       parts.push(group.state);
     }
     if (group.memberCount != null) {
-      parts.push(`${group.memberCount} üye`);
+      parts.push(vscode.l10n.t("{0} members", group.memberCount));
     }
     this.description = parts.join(" · ");
     this.contextValue = "streamlens.group";
@@ -134,7 +135,7 @@ export class ConsumerGroupTreeItem extends vscode.TreeItem {
     this.tooltip = group.groupId;
     this.command = {
       command: "streamlens.openGroupDetail",
-      title: "Consumer Group Detayı",
+      title: vscode.l10n.t("Consumer Group Detail"),
       arguments: [this],
     };
   }
@@ -223,9 +224,9 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
     const status = this.manager.getStatus(element.connection.id);
     if (status !== "connected") {
       return [
-        new HintTreeItem("Bağlanmak için tıklayın", "plug", {
+        new HintTreeItem(vscode.l10n.t("Click to connect"), "plug", {
           command: "streamlens.connectCluster",
-          title: "Bağlan",
+          title: vscode.l10n.t("Connect"),
           arguments: [element],
         }),
       ];
@@ -235,19 +236,19 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
       new CategoryTreeItem(
         element.connection.id,
         "topics",
-        "Topic'ler",
+        vscode.l10n.t("Topics"),
         "list-tree"
       ),
       new CategoryTreeItem(
         element.connection.id,
         "groups",
-        "Consumer Group'lar",
+        vscode.l10n.t("Consumer Groups"),
         "organization"
       ),
       new CategoryTreeItem(
         element.connection.id,
         "brokers",
-        "Broker'lar",
+        vscode.l10n.t("Brokers"),
         "server",
         overview?.brokers.length
       ),
@@ -257,7 +258,7 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
   private getBrokerChildren(clusterId: string): TreeNode[] {
     const overview = this.manager.getOverview(clusterId);
     if (!overview || overview.brokers.length === 0) {
-      return [new HintTreeItem("Broker bulunamadı")];
+      return [new HintTreeItem(vscode.l10n.t("No brokers found"))];
     }
     return overview.brokers.map((b) => new BrokerTreeItem(clusterId, b));
   }
@@ -266,12 +267,17 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
     try {
       const topics = await this.topics.list(clusterId);
       if (topics.length === 0) {
-        return [new HintTreeItem("Topic bulunamadı", "info")];
+        return [new HintTreeItem(vscode.l10n.t("No topics found"), "info")];
       }
       return topics.map((t) => new TopicTreeItem(clusterId, t));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return [new HintTreeItem(`Topic'ler yüklenemedi: ${message}`, "error")];
+      return [
+        new HintTreeItem(
+          vscode.l10n.t("Failed to load topics: {0}", message),
+          "error"
+        ),
+      ];
     }
   }
 
@@ -279,13 +285,18 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
     try {
       const groups = await this.groups.list(clusterId);
       if (groups.length === 0) {
-        return [new HintTreeItem("Consumer group bulunamadı", "info")];
+        return [
+          new HintTreeItem(vscode.l10n.t("No consumer groups found"), "info"),
+        ];
       }
       return groups.map((g) => new ConsumerGroupTreeItem(clusterId, g));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return [
-        new HintTreeItem(`Consumer group'lar yüklenemedi: ${message}`, "error"),
+        new HintTreeItem(
+          vscode.l10n.t("Failed to load consumer groups: {0}", message),
+          "error"
+        ),
       ];
     }
   }

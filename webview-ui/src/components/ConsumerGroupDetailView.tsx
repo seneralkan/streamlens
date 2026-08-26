@@ -7,6 +7,7 @@ import type {
   OffsetResetPreview,
 } from "../../../shared/consumerGroup";
 import { vscode } from "../vscode";
+import { useT } from "../i18n";
 import { Banner, Button, Card, Field, Select, TextInput } from "./ui";
 
 const STATE_COLOR: Record<ConsumerGroupState, string> = {
@@ -18,11 +19,11 @@ const STATE_COLOR: Record<ConsumerGroupState, string> = {
   Unknown: "var(--vscode-descriptionForeground)",
 };
 
-const MODE_LABEL: Record<OffsetResetMode, string> = {
-  earliest: "Earliest (en baş)",
-  latest: "Latest (en son)",
-  timestamp: "Timestamp",
-  specific: "Belirli offset",
+const MODE_LABEL_KEY: Record<OffsetResetMode, string> = {
+  earliest: "group.mode.earliest",
+  latest: "group.mode.latest",
+  timestamp: "common.timestamp",
+  specific: "group.mode.specific",
 };
 
 function StateBadge({ state }: { state: ConsumerGroupState }) {
@@ -54,6 +55,7 @@ export default function ConsumerGroupDetailView({
   preview?: OffsetResetPreview;
   result?: GroupActionResult;
 }) {
+  const t = useT();
   const [showReset, setShowReset] = useState(false);
   const [topic, setTopic] = useState("");
   const [mode, setMode] = useState<OffsetResetMode>("earliest");
@@ -69,7 +71,7 @@ export default function ConsumerGroupDetailView({
   if (!detail || detail.groupId !== groupId) {
     return (
       <div className="text-vscode-desc text-sm">
-        Consumer group detayı yükleniyor…
+        {t("group.loading")}
       </div>
     );
   }
@@ -122,14 +124,14 @@ export default function ConsumerGroupDetailView({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <Button variant="secondary" onClick={refresh}>
-            Yenile
+            {t("common.refresh")}
           </Button>
           <Button
             variant="secondary"
             onClick={() => setShowReset((v) => !v)}
             disabled={topicsInGroup.length === 0}
           >
-            Offset Sıfırla
+            {t("group.resetOffset")}
           </Button>
         </div>
       </header>
@@ -139,26 +141,26 @@ export default function ConsumerGroupDetailView({
       )}
 
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card title="Durum" value={detail.state} />
-        <Card title="Üye" value={detail.members.length} />
-        <Card title="Toplam Lag" value={detail.totalLag.toLocaleString()} />
-        <Card title="Protokol" value={detail.protocol || "—"} />
+        <Card title={t("group.state")} value={detail.state} />
+        <Card title={t("group.member")} value={detail.members.length} />
+        <Card title={t("group.totalLag")} value={detail.totalLag.toLocaleString()} />
+        <Card title={t("common.protocol")} value={detail.protocol || "—"} />
       </section>
 
       {detail.hasActiveMembers && (
         <p className="text-[11px] text-vscode-desc m-0">
-          Bu grup aktif (durum: {detail.state}, {detail.members.length} üye).
-          Offset sıfırlama yalnızca üyeler durdurulduğunda uygulanabilir —
-          aşağıdaki "Üyeler" bölümünden hangi tüketicilerin bağlı olduğunu
-          görebilirsiniz.
+          {t("group.activeWarning", {
+            state: detail.state,
+            count: detail.members.length,
+          })}
         </p>
       )}
 
       {showReset && topicsInGroup.length > 0 && (
         <section className="border border-vscode-border rounded-lg p-4 flex flex-col gap-4">
-          <h2 className="text-sm font-semibold m-0">Offset Sıfırla</h2>
+          <h2 className="text-sm font-semibold m-0">{t("group.resetOffset")}</h2>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Topic">
+            <Field label={t("common.topic")}>
               <Select
                 value={effectiveTopic}
                 onChange={(e) => setTopic(e.target.value)}
@@ -170,20 +172,20 @@ export default function ConsumerGroupDetailView({
                 ))}
               </Select>
             </Field>
-            <Field label="Mod">
+            <Field label={t("group.mode")}>
               <Select
                 value={mode}
                 onChange={(e) => setMode(e.target.value as OffsetResetMode)}
               >
-                {(Object.keys(MODE_LABEL) as OffsetResetMode[]).map((m) => (
+                {(Object.keys(MODE_LABEL_KEY) as OffsetResetMode[]).map((m) => (
                   <option key={m} value={m}>
-                    {MODE_LABEL[m]}
+                    {t(MODE_LABEL_KEY[m])}
                   </option>
                 ))}
               </Select>
             </Field>
             {mode === "timestamp" && (
-              <Field label="Zaman" hint="Yerel saat">
+              <Field label={t("group.time")} hint={t("group.localTime")}>
                 <TextInput
                   type="datetime-local"
                   value={timestamp}
@@ -192,7 +194,7 @@ export default function ConsumerGroupDetailView({
               </Field>
             )}
             {mode === "specific" && (
-              <Field label="Offset" hint="Tüm partition'lara uygulanır (aralığa göre kırpılır)">
+              <Field label={t("common.offset")} hint={t("group.offsetHint")}>
                 <TextInput
                   type="number"
                   min={0}
@@ -205,10 +207,10 @@ export default function ConsumerGroupDetailView({
 
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={doPreview}>
-              Önizle
+              {t("group.preview")}
             </Button>
             <Button onClick={doApply} disabled={!canApply}>
-              Uygula
+              {t("group.apply")}
             </Button>
           </div>
 
@@ -219,15 +221,15 @@ export default function ConsumerGroupDetailView({
           {previewMatches && !preview?.blockedReason && preview && (
             <div className="flex flex-col gap-2">
               <span className="text-xs text-vscode-desc">
-                {preview.rows.length} partition için önizleme:
+                {t("group.previewCount", { count: preview.rows.length })}
               </span>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm border-collapse">
                   <thead>
                     <tr className="text-left text-vscode-desc border-b border-vscode-border">
-                      <th className="py-2 pr-4 font-medium">Partition</th>
-                      <th className="py-2 pr-4 font-medium">Mevcut</th>
-                      <th className="py-2 font-medium">Hedef</th>
+                      <th className="py-2 pr-4 font-medium">{t("common.partition")}</th>
+                      <th className="py-2 pr-4 font-medium">{t("group.current")}</th>
+                      <th className="py-2 font-medium">{t("group.target")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -255,23 +257,23 @@ export default function ConsumerGroupDetailView({
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold m-0 text-vscode-desc uppercase tracking-wide">
-          Partition Lag
+          {t("group.partitionLag")}
         </h2>
         {detail.offsets.length === 0 ? (
           <p className="text-vscode-desc text-sm m-0">
-            Bu grubun commit edilmiş offset'i yok.
+            {t("group.noCommittedOffsets")}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="text-left text-vscode-desc border-b border-vscode-border">
-                  <th className="py-2 pr-4 font-medium">Topic</th>
-                  <th className="py-2 pr-4 font-medium">Partition</th>
-                  <th className="py-2 pr-4 font-medium">Committed</th>
-                  <th className="py-2 pr-4 font-medium">End</th>
-                  <th className="py-2 pr-4 font-medium">Lag</th>
-                  <th className="py-2 font-medium">Member</th>
+                  <th className="py-2 pr-4 font-medium">{t("common.topic")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("common.partition")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("group.committed")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("group.end")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("group.lag")}</th>
+                  <th className="py-2 font-medium">{t("group.member")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -310,7 +312,7 @@ export default function ConsumerGroupDetailView({
       {detail.members.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold m-0 text-vscode-desc uppercase tracking-wide">
-            Üyeler
+            {t("group.members")}
           </h2>
           <div className="flex flex-col gap-2">
             {detail.members.map((m) => (
@@ -329,7 +331,7 @@ export default function ConsumerGroupDetailView({
                 </span>
                 <div className="text-xs text-vscode-desc">
                   {m.assignments.length === 0
-                    ? "Atama yok"
+                    ? t("group.noAssignments")
                     : m.assignments
                         .map(
                           (a) =>

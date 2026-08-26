@@ -1,4 +1,5 @@
 import type { ClusterManager } from "./kafka/clusterManager";
+import { l10n } from "vscode";
 import type { ProduceOptions } from "../shared/message";
 import {
   MessageProducerSession,
@@ -23,15 +24,29 @@ export class MessageProducerController {
 
     const kafka = this.manager.getKafka(options.clusterId);
     if (!kafka) {
-      throw new Error("Cluster bağlı değil. Önce bağlanın.");
+      throw new Error(l10n.t("Cluster is not connected. Connect first."));
     }
 
-    this.session = new MessageProducerSession(kafka, options, callbacks);
-    await this.session.start();
+    const session = new MessageProducerSession(kafka, options, callbacks);
+    this.session = session;
+    try {
+      await session.start();
+    } catch (err) {
+      if (this.session === session) {
+        this.session = undefined;
+      }
+      throw err;
+    }
 
-    // Manual sessions complete synchronously; drop the reference.
-    if (options.mode === "manual") {
-      this.session = undefined;
+    // Manual sessions complete synchronously; drop the reference (only if it is
+    // still ours — a concurrent stop()/produce() may have replaced it). If the
+    // session was orphaned by a stop() during startup, ensure it is stopped.
+    if (this.session === session) {
+      if (options.mode === "manual") {
+        this.session = undefined;
+      }
+    } else {
+      await session.stop();
     }
   }
 

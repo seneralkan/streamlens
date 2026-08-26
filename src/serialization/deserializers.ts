@@ -1,3 +1,4 @@
+import { l10n } from "vscode";
 import type { DecodedField, DeserializerId } from "../../shared/message";
 
 /**
@@ -55,7 +56,7 @@ const jsonDeserializer: Deserializer = {
       return {
         text: raw,
         format: "string",
-        error: `JSON ayrıştırılamadı: ${toMessage(err)}`,
+        error: l10n.t("Failed to parse JSON: {0}", toMessage(err)),
       };
     }
   },

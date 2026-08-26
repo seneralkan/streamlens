@@ -4,8 +4,6 @@ import { ClusterManager } from "./kafka/clusterManager";
 import { ClusterController } from "./clusterController";
 import { TopicController } from "./topicController";
 import { ConsumerGroupController } from "./consumerGroupController";
-import { MessageConsumerController } from "./messageConsumerController";
-import { MessageProducerController } from "./messageProducerController";
 import {
   ClustersTreeProvider,
   ClusterTreeItem,
@@ -13,12 +11,11 @@ import {
   TopicTreeItem,
   ConsumerGroupTreeItem,
 } from "./views/clustersTreeProvider";
-import { StreamLensPanel } from "./panels/streamLensPanel";
+import { PanelManager } from "./panels/streamLensPanel";
 import type { ClusterConnection } from "../shared/connection";
 
 let manager: ClusterManager | undefined;
-let messageConsumer: MessageConsumerController | undefined;
-let messageProducer: MessageProducerController | undefined;
+let panels: PanelManager | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new ConnectionStore(context);
@@ -26,10 +23,6 @@ export function activate(context: vscode.ExtensionContext): void {
   const controller = new ClusterController(store, manager);
   const topics = new TopicController(manager);
   const groups = new ConsumerGroupController(manager);
-  messageConsumer = new MessageConsumerController(manager);
-  messageProducer = new MessageProducerController(manager);
-  const consumer = messageConsumer;
-  const producer = messageProducer;
   const clustersProvider = new ClustersTreeProvider(
     store,
     manager,
@@ -37,16 +30,15 @@ export function activate(context: vscode.ExtensionContext): void {
     groups
   );
 
-  const openPanel = () =>
-    StreamLensPanel.show(
-      context,
-      controller,
-      manager!,
-      topics,
-      groups,
-      consumer,
-      producer
-    );
+  panels = new PanelManager({
+    context,
+    controller,
+    manager,
+    topics,
+    groups,
+  });
+  const panelManager = panels;
+
 
   /** Resolves a cluster from a tree item arg or an interactive picker. */
   const resolveCluster = async (
@@ -58,7 +50,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const clusters = store.list();
     if (clusters.length === 0) {
       void vscode.window.showInformationMessage(
-        "Henüz bir cluster tanımlanmadı."
+        vscode.l10n.t("No cluster defined yet.")
       );
       return undefined;
     }
@@ -68,7 +60,7 @@ export function activate(context: vscode.ExtensionContext): void {
         description: c.brokers.join(", "),
         c,
       })),
-      { placeHolder: "Bir cluster seçin" }
+      { placeHolder: vscode.l10n.t("Select a cluster") }
     );
     return pick?.c;
   };
@@ -90,7 +82,9 @@ export function activate(context: vscode.ExtensionContext): void {
       .list()
       .filter((c) => manager!.getStatus(c.id) === "connected");
     if (connected.length === 0) {
-      void vscode.window.showInformationMessage("Önce bir cluster'a bağlanın.");
+      void vscode.window.showInformationMessage(
+        vscode.l10n.t("Connect to a cluster first.")
+      );
       return undefined;
     }
     if (connected.length === 1) {
@@ -98,7 +92,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     const pick = await vscode.window.showQuickPick(
       connected.map((c) => ({ label: c.name, id: c.id })),
-      { placeHolder: "Bir cluster seçin" }
+      { placeHolder: vscode.l10n.t("Select a cluster") }
     );
     return pick?.id;
   };
@@ -108,12 +102,14 @@ export function activate(context: vscode.ExtensionContext): void {
       "streamlens.clusters",
       clustersProvider
     ),
-    vscode.commands.registerCommand("streamlens.showPanel", openPanel),
+    vscode.commands.registerCommand("streamlens.showPanel", () =>
+      panelManager.open({ view: "welcome" })
+    ),
     vscode.commands.registerCommand("streamlens.refresh", () =>
       clustersProvider.refresh()
     ),
     vscode.commands.registerCommand("streamlens.addCluster", () => {
-      openPanel().navigate({ view: "clusterForm", mode: "add" });
+      panelManager.open({ view: "clusterForm", mode: "add" });
     }),
     vscode.commands.registerCommand(
       "streamlens.editCluster",
@@ -124,7 +120,7 @@ export function activate(context: vscode.ExtensionContext): void {
         }
         const form = await controller.toFormData(cluster.id);
         if (form) {
-          openPanel().navigate({ view: "clusterForm", mode: "edit", form });
+          panelManager.open({ view: "clusterForm", mode: "edit", form });
         }
       }
     ),
@@ -135,15 +131,20 @@ export function activate(context: vscode.ExtensionContext): void {
         if (!cluster) {
           return;
         }
+        const deleteLabel = vscode.l10n.t("Delete");
         const confirm = await vscode.window.showWarningMessage(
-          `"${cluster.name}" cluster'ını silmek istediğinize emin misiniz?`,
+          vscode.l10n.t(
+            'Are you sure you want to delete cluster "{0}"?',
+            cluster.name
+          ),
           { modal: true },
-          "Sil"
+          deleteLabel
         );
-        if (confirm === "Sil") {
+        if (confirm === deleteLabel) {
+          panelManager.closeForCluster(cluster.id);
           await controller.delete(cluster.id);
           void vscode.window.showInformationMessage(
-            `Cluster silindi: ${cluster.name}`
+            vscode.l10n.t("Cluster deleted: {0}", cluster.name)
           );
         }
       }
@@ -163,6 +164,7 @@ export function activate(context: vscode.ExtensionContext): void {
       async (arg: unknown) => {
         const cluster = await resolveCluster(arg);
         if (cluster) {
+          panelManager.closeForCluster(cluster.id);
           await controller.disconnect(cluster.id);
         }
       }
@@ -172,7 +174,7 @@ export function activate(context: vscode.ExtensionContext): void {
       async (arg: unknown) => {
         const cluster = await resolveCluster(arg);
         if (cluster) {
-          openPanel().navigate({
+          panelManager.open({
             view: "clusterOverview",
             clusterId: cluster.id,
           });
@@ -183,7 +185,7 @@ export function activate(context: vscode.ExtensionContext): void {
       "streamlens.openTopicDetail",
       (arg: unknown) => {
         if (arg instanceof TopicTreeItem) {
-          openPanel().navigate({
+          panelManager.open({
             view: "topicDetail",
             clusterId: arg.clusterId,
             topic: arg.topic.name,
@@ -195,7 +197,7 @@ export function activate(context: vscode.ExtensionContext): void {
       "streamlens.consumeMessages",
       (arg: unknown) => {
         if (arg instanceof TopicTreeItem) {
-          openPanel().navigate({
+          panelManager.open({
             view: "messageViewer",
             clusterId: arg.clusterId,
             topic: arg.topic.name,
@@ -207,7 +209,7 @@ export function activate(context: vscode.ExtensionContext): void {
       "streamlens.produceMessages",
       (arg: unknown) => {
         if (arg instanceof TopicTreeItem) {
-          openPanel().navigate({
+          panelManager.open({
             view: "producer",
             clusterId: arg.clusterId,
             topic: arg.topic.name,
@@ -220,7 +222,7 @@ export function activate(context: vscode.ExtensionContext): void {
       async (arg: unknown) => {
         const clusterId = await resolveConnectedClusterId(arg);
         if (clusterId) {
-          openPanel().navigate({ view: "createTopic", clusterId });
+          panelManager.open({ view: "createTopic", clusterId });
         }
       }
     ),
@@ -230,12 +232,16 @@ export function activate(context: vscode.ExtensionContext): void {
         if (!(arg instanceof TopicTreeItem)) {
           return;
         }
+        const deleteLabel = vscode.l10n.t("Delete");
         const confirm = await vscode.window.showWarningMessage(
-          `"${arg.topic.name}" topic'ini silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`,
+          vscode.l10n.t(
+            'Are you sure you want to delete topic "{0}"? This action cannot be undone.',
+            arg.topic.name
+          ),
           { modal: true },
-          "Sil"
+          deleteLabel
         );
-        if (confirm !== "Sil") {
+        if (confirm !== deleteLabel) {
           return;
         }
         const result = await topics.delete(arg.clusterId, arg.topic.name);
@@ -251,7 +257,7 @@ export function activate(context: vscode.ExtensionContext): void {
       "streamlens.openGroupDetail",
       (arg: unknown) => {
         if (arg instanceof ConsumerGroupTreeItem) {
-          openPanel().navigate({
+          panelManager.open({
             view: "consumerGroupDetail",
             clusterId: arg.clusterId,
             groupId: arg.group.groupId,
@@ -265,12 +271,16 @@ export function activate(context: vscode.ExtensionContext): void {
         if (!(arg instanceof ConsumerGroupTreeItem)) {
           return;
         }
+        const deleteLabel = vscode.l10n.t("Delete");
         const confirm = await vscode.window.showWarningMessage(
-          `"${arg.group.groupId}" consumer group'unu silmek istediğinize emin misiniz?`,
+          vscode.l10n.t(
+            'Are you sure you want to delete consumer group "{0}"?',
+            arg.group.groupId
+          ),
           { modal: true },
-          "Sil"
+          deleteLabel
         );
-        if (confirm !== "Sil") {
+        if (confirm !== deleteLabel) {
           return;
         }
         const result = await groups.delete(arg.clusterId, arg.group.groupId);
@@ -293,7 +303,7 @@ async function connectWithProgress(
   await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Notification,
-      title: `"${cluster.name}" cluster'ına bağlanılıyor…`,
+      title: vscode.l10n.t('Connecting to cluster "{0}"…', cluster.name),
     },
     async () => {
       try {
@@ -301,7 +311,7 @@ async function connectWithProgress(
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         void vscode.window.showErrorMessage(
-          `Bağlantı başarısız (${cluster.name}): ${message}`
+          vscode.l10n.t("Connection failed ({0}): {1}", cluster.name, message)
         );
       }
     }
@@ -309,7 +319,6 @@ async function connectWithProgress(
 }
 
 export async function deactivate(): Promise<void> {
-  await messageConsumer?.stop();
-  await messageProducer?.stop();
+  panels?.dispose();
   await manager?.dispose();
 }

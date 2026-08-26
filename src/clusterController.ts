@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { l10n } from "vscode";
 import type { ConnectionStore } from "./connections/connectionStore";
 import type { ClusterManager } from "./kafka/clusterManager";
 import type {
@@ -76,23 +77,23 @@ export class ClusterController {
   /** Validates form data, returning a user-facing error or undefined. */
   validate(form: ClusterFormData): string | undefined {
     if (!form.name.trim()) {
-      return "Cluster adı gerekli.";
+      return l10n.t("Cluster name is required.");
     }
     const brokers = form.brokers
       .split(",")
       .map((b) => b.trim())
       .filter(Boolean);
     if (brokers.length === 0) {
-      return "En az bir broker adresi gerekli.";
+      return l10n.t("At least one broker address is required.");
     }
     const usesSasl =
       form.securityProtocol === "SASL_PLAINTEXT" ||
       form.securityProtocol === "SASL_SSL";
     if (usesSasl && !form.saslMechanism) {
-      return "SASL protokolü için bir mekanizma seçin.";
+      return l10n.t("Select a mechanism for the SASL protocol.");
     }
     if (usesSasl && !form.saslUsername?.trim()) {
-      return "SASL kullanıcı adı gerekli.";
+      return l10n.t("SASL username is required.");
     }
     return undefined;
   }
@@ -137,7 +138,11 @@ export class ClusterController {
       const cluster = await admin.describeCluster();
       return {
         ok: true,
-        message: `Bağlantı başarılı — ${cluster.brokers.length} broker, cluster id: ${cluster.clusterId}`,
+        message: l10n.t(
+          "Connection successful — {0} brokers, cluster id: {1}",
+          cluster.brokers.length,
+          cluster.clusterId
+        ),
       };
     } catch (err) {
       return { ok: false, message: toMessage(err) };
@@ -154,7 +159,7 @@ export class ClusterController {
   async connect(clusterId: string): Promise<ClusterOverview> {
     const connection = this.store.get(clusterId);
     if (!connection) {
-      throw new Error("Cluster bulunamadı.");
+      throw new Error(l10n.t("Cluster not found."));
     }
     const secrets = await this.store.getSecrets(clusterId);
     return this.manager.connect(connection, secrets);
@@ -177,7 +182,7 @@ export class ClusterController {
   async getOverview(clusterId: string): Promise<ClusterOverview> {
     const connection = this.store.get(clusterId);
     if (!connection) {
-      throw new Error("Cluster bulunamadı.");
+      throw new Error(l10n.t("Cluster not found."));
     }
     const status = this.manager.getStatus(clusterId);
     if (status === "connected") {

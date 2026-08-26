@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { TopicActionResult } from "../../../shared/topic";
 import { vscode } from "../vscode";
+import { useT } from "../i18n";
 import { Banner, Button, Field, TextInput } from "./ui";
 
 interface ConfigRow {
@@ -15,6 +16,7 @@ export default function CreateTopicView({
   clusterId: string;
   result?: TopicActionResult;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [numPartitions, setNumPartitions] = useState(1);
   const [replicationFactor, setReplicationFactor] = useState(1);
@@ -37,15 +39,15 @@ export default function CreateTopicView({
     setError(undefined);
 
     if (!name.trim()) {
-      setError("Topic adı gerekli.");
+      setError(t("createTopic.errorNameRequired"));
       return;
     }
     if (numPartitions < 1) {
-      setError("Partition sayısı en az 1 olmalı.");
+      setError(t("createTopic.errorPartitionsMin"));
       return;
     }
     if (replicationFactor < 1) {
-      setError("Replication factor en az 1 olmalı.");
+      setError(t("createTopic.errorReplicationMin"));
       return;
     }
     const cleanConfigs = configs
@@ -67,9 +69,9 @@ export default function CreateTopicView({
   return (
     <form onSubmit={submit} className="flex flex-col gap-5 max-w-2xl">
       <header className="border-b border-vscode-border pb-4">
-        <h1 className="text-xl font-semibold m-0">Topic Oluştur</h1>
+        <h1 className="text-xl font-semibold m-0">{t("createTopic.title")}</h1>
         <p className="text-vscode-desc text-sm m-0 mt-1">
-          Yeni bir topic tanımlayın. Config anahtarları isteğe bağlıdır.
+          {t("createTopic.subtitle")}
         </p>
       </header>
 
@@ -79,17 +81,17 @@ export default function CreateTopicView({
         </Banner>
       )}
 
-      <Field label="Topic Adı">
+      <Field label={t("createTopic.topicName")}>
         <TextInput
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="örn. orders.v1"
+          placeholder={t("createTopic.topicNamePlaceholder")}
           className="font-mono"
         />
       </Field>
 
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Partition Sayısı">
+        <Field label={t("createTopic.partitionCount")}>
           <TextInput
             type="number"
             min={1}
@@ -98,8 +100,8 @@ export default function CreateTopicView({
           />
         </Field>
         <Field
-          label="Replication Factor"
-          hint="Broker sayısını aşamaz."
+          label={t("createTopic.replicationFactor")}
+          hint={t("createTopic.replicationHint")}
         >
           <TextInput
             type="number"
@@ -113,15 +115,15 @@ export default function CreateTopicView({
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-vscode-fg">
-            Konfigürasyon (isteğe bağlı)
+            {t("createTopic.configurationOptional")}
           </span>
           <Button variant="secondary" onClick={addConfig}>
-            + Ekle
+            {t("common.addWithPlus")}
           </Button>
         </div>
         {configs.length === 0 ? (
           <p className="text-vscode-desc text-xs m-0">
-            Örn. retention.ms, cleanup.policy, min.insync.replicas
+            {t("createTopic.configExamples")}
           </p>
         ) : (
           <div className="flex flex-col gap-2">
@@ -130,20 +132,20 @@ export default function CreateTopicView({
                 <TextInput
                   value={row.name}
                   onChange={(e) => updateConfig(index, { name: e.target.value })}
-                  placeholder="anahtar"
+                  placeholder={t("common.key")}
                   className="font-mono flex-1"
                 />
                 <TextInput
                   value={row.value}
                   onChange={(e) => updateConfig(index, { value: e.target.value })}
-                  placeholder="değer"
+                  placeholder={t("common.value")}
                   className="font-mono flex-1"
                 />
                 <button
                   type="button"
                   onClick={() => removeConfig(index)}
                   className="text-vscode-desc hover:text-vscode-fg px-2"
-                  aria-label="Kaldır"
+                  aria-label={t("common.remove")}
                 >
                   ✕
                 </button>
@@ -154,7 +156,7 @@ export default function CreateTopicView({
       </section>
 
       <div className="flex items-center gap-2">
-        <Button type="submit">Oluştur</Button>
+        <Button type="submit">{t("common.create")}</Button>
       </div>
     </form>
   );

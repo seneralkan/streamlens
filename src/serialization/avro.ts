@@ -1,4 +1,5 @@
 import * as avro from "avsc";
+import { l10n } from "vscode";
 import type { DecodedField } from "../../shared/message";
 import type { DecodeContext, Deserializer } from "./deserializers";
 import { toMessage } from "./deserializers";
@@ -38,7 +39,7 @@ export const avroDeserializer: Deserializer = {
       return {
         text: buffer.toString("hex"),
         format: "hex",
-        error: "Avro şeması gerekli.",
+        error: l10n.t("Avro schema is required."),
       };
     }
     try {

@@ -1,5 +1,6 @@
 import * as avro from "avsc";
 import * as protobuf from "protobufjs";
+import { l10n } from "vscode";
 import type { DeserializerId } from "../../shared/message";
 import type { DecodeContext } from "./deserializers";
 import { toMessage } from "./deserializers";
@@ -41,7 +42,9 @@ const hexSerializer: Serializer = {
       return null;
     }
     if (!/^[0-9a-fA-F]*$/.test(clean) || clean.length % 2 !== 0) {
-      throw new Error("Geçersiz hex (çift sayıda hex karakter olmalı).");
+      throw new Error(
+        l10n.t("Invalid hex (must have an even number of hex characters).")
+      );
     }
     return Buffer.from(clean, "hex");
   },
@@ -62,7 +65,7 @@ const avroSerializer: Serializer = {
   id: "avro",
   encode: (text, ctx) => {
     if (!ctx.schema || ctx.schema.trim() === "") {
-      throw new Error("Avro şeması gerekli.");
+      throw new Error(l10n.t("Avro schema is required."));
     }
     if (text.trim() === "") {
       return null;
@@ -81,10 +84,10 @@ const protobufSerializer: Serializer = {
   id: "protobuf",
   encode: (text, ctx) => {
     if (!ctx.schema || ctx.schema.trim() === "") {
-      throw new Error("Protobuf .proto şeması gerekli.");
+      throw new Error(l10n.t("Protobuf .proto schema is required."));
     }
     if (!ctx.protoType || ctx.protoType.trim() === "") {
-      throw new Error("Protobuf mesaj tipi gerekli.");
+      throw new Error(l10n.t("Protobuf message type is required."));
     }
     if (text.trim() === "") {
       return null;
