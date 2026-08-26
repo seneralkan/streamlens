@@ -3,10 +3,13 @@ import type { ConnectionStore } from "../connections/connectionStore";
 import type { ClusterManager } from "../kafka/clusterManager";
 import type { TopicController } from "../topicController";
 import type { ConsumerGroupController } from "../consumerGroupController";
+import type { SchemaRegistryController } from "../schemaRegistryController";
 import type { ClusterConnection } from "../../shared/connection";
 import type { BrokerInfo, ConnectionStatus } from "../../shared/cluster";
 import type { TopicSummary } from "../../shared/topic";
 import type { ConsumerGroupSummary } from "../../shared/consumerGroup";
+import type { SubjectSummary } from "../../shared/schema";
+import { SCHEMA_TYPE_LABEL } from "../../shared/schema";
 
 type TreeNode =
   | ClusterTreeItem
@@ -14,6 +17,8 @@ type TreeNode =
   | BrokerTreeItem
   | TopicTreeItem
   | ConsumerGroupTreeItem
+  | SchemaRegistryTreeItem
+  | SubjectTreeItem
   | HintTreeItem;
 
 const STATUS_ICON: Record<
@@ -141,6 +146,37 @@ export class ConsumerGroupTreeItem extends vscode.TreeItem {
   }
 }
 
+/** Groups the registry's subjects under a connected cluster. */
+export class SchemaRegistryTreeItem extends vscode.TreeItem {
+  constructor(public readonly clusterId: string) {
+    super(
+      vscode.l10n.t("Schema Registry"),
+      vscode.TreeItemCollapsibleState.Collapsed
+    );
+    this.contextValue = "streamlens.schemaRegistry";
+    this.iconPath = new vscode.ThemeIcon("symbol-structure");
+  }
+}
+
+/** A single registry subject. Selecting it opens the subject for editing. */
+export class SubjectTreeItem extends vscode.TreeItem {
+  constructor(
+    public readonly clusterId: string,
+    public readonly subject: SubjectSummary
+  ) {
+    super(subject.subject, vscode.TreeItemCollapsibleState.None);
+    this.description = `${SCHEMA_TYPE_LABEL[subject.schemaType]} · v${subject.latestVersion}`;
+    this.contextValue = "streamlens.subject";
+    this.iconPath = new vscode.ThemeIcon("json");
+    this.tooltip = subject.subject;
+    this.command = {
+      command: "streamlens.editSchema",
+      title: vscode.l10n.t("Edit Schema"),
+      arguments: [this],
+    };
+  }
+}
+
 /** An informational leaf, e.g. a prompt to connect or an error. */
 export class HintTreeItem extends vscode.TreeItem {
   constructor(label: string, icon = "info", command?: vscode.Command) {
@@ -182,7 +218,8 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
     private readonly store: ConnectionStore,
     private readonly manager: ClusterManager,
     private readonly topics: TopicController,
-    private readonly groups: ConsumerGroupController
+    private readonly groups: ConsumerGroupController,
+    private readonly schemas: SchemaRegistryController
   ) {
     store.onDidChange(() => this.refresh());
     manager.onDidChangeStatus(() => this.refresh());
@@ -217,6 +254,10 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
       return this.getBrokerChildren(element.clusterId);
     }
 
+    if (element instanceof SchemaRegistryTreeItem) {
+      return this.getSchemaChildren(element.clusterId);
+    }
+
     return [];
   }
 
@@ -232,7 +273,7 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
       ];
     }
     const overview = this.manager.getOverview(element.connection.id);
-    return [
+    const children: TreeNode[] = [
       new CategoryTreeItem(
         element.connection.id,
         "topics",
@@ -253,6 +294,11 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
         overview?.brokers.length
       ),
     ];
+    // Schema Registry is only relevant when the cluster has one configured.
+    if (element.connection.schemaRegistryUrl?.trim()) {
+      children.push(new SchemaRegistryTreeItem(element.connection.id));
+    }
+    return children;
   }
 
   private getBrokerChildren(clusterId: string): TreeNode[] {
@@ -295,6 +341,24 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
       return [
         new HintTreeItem(
           vscode.l10n.t("Failed to load consumer groups: {0}", message),
+          "error"
+        ),
+      ];
+    }
+  }
+
+  private async getSchemaChildren(clusterId: string): Promise<TreeNode[]> {
+    try {
+      const subjects = await this.schemas.listSubjects(clusterId);
+      if (subjects.length === 0) {
+        return [new HintTreeItem(vscode.l10n.t("No subjects found"), "info")];
+      }
+      return subjects.map((s) => new SubjectTreeItem(clusterId, s));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return [
+        new HintTreeItem(
+          vscode.l10n.t("Failed to load subjects: {0}", message),
           "error"
         ),
       ];

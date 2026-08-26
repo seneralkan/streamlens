@@ -143,6 +143,24 @@
         "title": "%cmd.deleteConsumerGroup.title%",
         "category": "StreamLens",
         "icon": "$(trash)"
+      },
+      {
+        "command": "streamlens.openSchemaRegistry",
+        "title": "%cmd.openSchemaRegistry.title%",
+        "category": "StreamLens",
+        "icon": "$(symbol-structure)"
+      },
+      {
+        "command": "streamlens.createSchema",
+        "title": "%cmd.createSchema.title%",
+        "category": "StreamLens",
+        "icon": "$(add)"
+      },
+      {
+        "command": "streamlens.editSchema",
+        "title": "%cmd.editSchema.title%",
+        "category": "StreamLens",
+        "icon": "$(edit)"
       }
     ],
     "menus": {
@@ -202,6 +220,26 @@
         {
           "command": "streamlens.createTopic",
           "when": "view == streamlens.clusters && viewItem == streamlens.category.topics",
+          "group": "inline@1"
+        },
+        {
+          "command": "streamlens.openSchemaRegistry",
+          "when": "view == streamlens.clusters && viewItem == streamlens.schemaRegistry",
+          "group": "inline@1"
+        },
+        {
+          "command": "streamlens.createSchema",
+          "when": "view == streamlens.clusters && viewItem == streamlens.schemaRegistry",
+          "group": "inline@2"
+        },
+        {
+          "command": "streamlens.createSchema",
+          "when": "view == streamlens.clusters && viewItem == streamlens.schemaRegistry",
+          "group": "1_schema@1"
+        },
+        {
+          "command": "streamlens.editSchema",
+          "when": "view == streamlens.clusters && viewItem == streamlens.subject",
           "group": "inline@1"
         },
         {
@@ -314,6 +352,12 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "Dahili (internal) topic'leri ağaçta göster."
+        },
+        "streamlens.autoRefreshSeconds": {
+          "type": "number",
+          "default": 300,
+          "minimum": 0,
+          "markdownDescription": "Cluster ağacını ve açık panelleri otomatik yenileme aralığı (saniye). `0` otomatik yenilemeyi kapatır. Varsayılan: 300 (5 dakika)."
         }
       }
     }

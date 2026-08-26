@@ -7,7 +7,10 @@ import type {
 } from "../../shared/message";
 import {
   decodeMessage,
+  decodeMessageAsync,
+  needsSchemaRegistry,
   type MessageDecodeContext,
+  type SchemaResolver,
 } from "../serialization";
 
 /** Callbacks the session uses to stream results back to the panel. */
@@ -38,7 +41,8 @@ export class MessageConsumerSession {
     private readonly kafka: Kafka,
     private readonly admin: Admin,
     private readonly options: ConsumeOptions,
-    private readonly callbacks: ConsumerSessionCallbacks
+    private readonly callbacks: ConsumerSessionCallbacks,
+    private readonly schemaResolver?: SchemaResolver
   ) {
     this.decodeCtx = {
       keyDeserializer: options.keyDeserializer,
@@ -93,7 +97,18 @@ export class MessageConsumerSession {
           return;
         }
         this.received += 1;
-        this.buffer.push(decodeMessage(partition, message, this.decodeCtx));
+        const useRegistry =
+          this.schemaResolver !== undefined &&
+          needsSchemaRegistry(this.decodeCtx);
+        const decoded = useRegistry
+          ? await decodeMessageAsync(
+              partition,
+              message,
+              this.decodeCtx,
+              this.schemaResolver!
+            )
+          : decodeMessage(partition, message, this.decodeCtx);
+        this.buffer.push(decoded);
         if (this.buffer.length >= FLUSH_THRESHOLD) {
           this.flush();
         }

@@ -16,5 +16,8 @@
   "cmd.consumeMessages.title": "Consumer Oluştur",
   "cmd.produceMessages.title": "Producer Oluştur",
   "cmd.openGroupDetail.title": "Consumer Group Detayı",
-  "cmd.deleteConsumerGroup.title": "Consumer Group'u Sil"
+  "cmd.deleteConsumerGroup.title": "Consumer Group'u Sil",
+  "cmd.openSchemaRegistry.title": "Schema Registry'yi Aç",
+  "cmd.createSchema.title": "Yeni Şema",
+  "cmd.editSchema.title": "Şemayı Düzenle"
 }

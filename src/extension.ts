@@ -4,12 +4,15 @@ import { ClusterManager } from "./kafka/clusterManager";
 import { ClusterController } from "./clusterController";
 import { TopicController } from "./topicController";
 import { ConsumerGroupController } from "./consumerGroupController";
+import { SchemaRegistryController } from "./schemaRegistryController";
 import {
   ClustersTreeProvider,
   ClusterTreeItem,
   CategoryTreeItem,
   TopicTreeItem,
   ConsumerGroupTreeItem,
+  SchemaRegistryTreeItem,
+  SubjectTreeItem,
 } from "./views/clustersTreeProvider";
 import { PanelManager } from "./panels/streamLensPanel";
 import type { ClusterConnection } from "../shared/connection";
@@ -23,11 +26,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const controller = new ClusterController(store, manager);
   const topics = new TopicController(manager);
   const groups = new ConsumerGroupController(manager);
+  const schemas = new SchemaRegistryController(store);
   const clustersProvider = new ClustersTreeProvider(
     store,
     manager,
     topics,
-    groups
+    groups,
+    schemas
   );
 
   panels = new PanelManager({
@@ -36,6 +41,7 @@ export function activate(context: vscode.ExtensionContext): void {
     manager,
     topics,
     groups,
+    schemas,
   });
   const panelManager = panels;
 
@@ -105,9 +111,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("streamlens.showPanel", () =>
       panelManager.open({ view: "welcome" })
     ),
-    vscode.commands.registerCommand("streamlens.refresh", () =>
-      clustersProvider.refresh()
-    ),
+    vscode.commands.registerCommand("streamlens.refresh", () => {
+      clustersProvider.refresh();
+      panelManager.refreshAll();
+    }),
     vscode.commands.registerCommand("streamlens.addCluster", () => {
       panelManager.open({ view: "clusterForm", mode: "add" });
     }),
@@ -291,7 +298,75 @@ export function activate(context: vscode.ExtensionContext): void {
           void vscode.window.showErrorMessage(result.message);
         }
       }
+    ),
+    vscode.commands.registerCommand(
+      "streamlens.openSchemaRegistry",
+      (arg: unknown) => {
+        if (arg instanceof SchemaRegistryTreeItem) {
+          panelManager.open({
+            view: "schemaRegistry",
+            clusterId: arg.clusterId,
+          });
+        }
+      }
+    ),
+    vscode.commands.registerCommand(
+      "streamlens.createSchema",
+      (arg: unknown) => {
+        if (arg instanceof SchemaRegistryTreeItem) {
+          panelManager.open({
+            view: "schemaRegistry",
+            clusterId: arg.clusterId,
+            create: true,
+          });
+        }
+      }
+    ),
+    vscode.commands.registerCommand(
+      "streamlens.editSchema",
+      (arg: unknown) => {
+        if (arg instanceof SubjectTreeItem) {
+          panelManager.open({
+            view: "schemaRegistry",
+            clusterId: arg.clusterId,
+            editSubject: arg.subject.subject,
+          });
+        }
+      }
     )
+  );
+
+  // Periodic auto-refresh: re-fetch the tree and open document panels so new
+  // topics, groups and schemas surface without a manual refresh. Configurable
+  // via `streamlens.autoRefreshSeconds` (0 disables). Default: 300s (5 min).
+  let autoRefreshTimer: ReturnType<typeof setInterval> | undefined;
+  const applyAutoRefresh = () => {
+    if (autoRefreshTimer) {
+      clearInterval(autoRefreshTimer);
+      autoRefreshTimer = undefined;
+    }
+    const seconds = vscode.workspace
+      .getConfiguration("streamlens")
+      .get<number>("autoRefreshSeconds", 300);
+    if (seconds > 0) {
+      autoRefreshTimer = setInterval(() => {
+        clustersProvider.refresh();
+        panelManager.refreshAll();
+      }, seconds * 1000);
+    }
+  };
+  applyAutoRefresh();
+  context.subscriptions.push(
+    new vscode.Disposable(() => {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+      }
+    }),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("streamlens.autoRefreshSeconds")) {
+        applyAutoRefresh();
+      }
+    })
   );
 }
 

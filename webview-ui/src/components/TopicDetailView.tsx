@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   TopicActionResult,
   TopicConfigEntry,
   TopicDetail,
 } from "../../../shared/topic";
+import type { SchemaVersionInfo, TopicSchemas } from "../../../shared/schema";
+import { SCHEMA_TYPE_LABEL } from "../../../shared/schema";
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
-import { Banner, Button, Card, TextInput } from "./ui";
+import { Banner, Button, Card, MetaChip, TextInput, TypeBadge } from "./ui";
 
 const SOURCE_LABEL_KEY: Record<TopicConfigEntry["source"], string> = {
   topic: "topic.configSource.topic",
@@ -16,16 +18,30 @@ const SOURCE_LABEL_KEY: Record<TopicConfigEntry["source"], string> = {
   unknown: "topic.configSource.unknown",
 };
 
+/** Pretty-prints Avro/JSON schema text; leaves Protobuf as-is. */
+function formatSchema(schema: string, type: string): string {
+  if (type === "PROTOBUF") {
+    return schema;
+  }
+  try {
+    return JSON.stringify(JSON.parse(schema), null, 2);
+  } catch {
+    return schema;
+  }
+}
+
 export default function TopicDetailView({
   clusterId,
   topic,
   detail,
   result,
+  schema,
 }: {
   clusterId: string;
   topic: string;
   detail?: TopicDetail;
   result?: TopicActionResult;
+  schema?: TopicSchemas;
 }) {
   const t = useT();
   // Local edits to config values, keyed by config name.
@@ -68,6 +84,14 @@ export default function TopicDetailView({
     });
   }, [detail, configFilter, overriddenOnly]);
 
+  // Resolve the topic's registry schema lazily once the topic detail is loaded.
+  useEffect(() => {
+    vscode.postMessage({
+      command: "requestTopicSchema",
+      payload: { clusterId, topic },
+    });
+  }, [clusterId, topic]);
+
   if (!detail || detail.name !== topic) {
     return (
       <div className="flex items-center gap-2 text-vscode-desc text-sm">
@@ -77,11 +101,16 @@ export default function TopicDetailView({
     );
   }
 
-  const refresh = () =>
+  const refresh = () => {
     vscode.postMessage({
       command: "requestTopicDetail",
       payload: { clusterId, topic },
     });
+    vscode.postMessage({
+      command: "requestTopicSchema",
+      payload: { clusterId, topic },
+    });
+  };
 
   const saveConfig = () => {
     if (changes.length === 0) {
@@ -274,6 +303,9 @@ export default function TopicDetailView({
         </div>
       </section>
 
+      {/* Schema (from Schema Registry, TopicNameStrategy) */}
+      <TopicSchemaSection schema={schema} />
+
       {/* Configuration */}
       <section className="rounded-xl border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
         <div className="px-4 py-2.5 border-b border-vscode-border-subtle flex items-center justify-between gap-3 flex-wrap">
@@ -427,3 +459,95 @@ export default function TopicDetailView({
     </div>
   );
 }
+
+/** Shows the topic's key/value schemas resolved from the Schema Registry. */
+function TopicSchemaSection({ schema }: { schema?: TopicSchemas }) {
+  const t = useT();
+
+  const body = () => {
+    if (!schema) {
+      return (
+        <p className="text-vscode-desc text-sm m-0 px-4 py-4">
+          {t("topic.schemaLoading")}
+        </p>
+      );
+    }
+    if (!schema.registryConfigured) {
+      return (
+        <p className="text-vscode-desc text-sm m-0 px-4 py-4">
+          {t("topic.schemaNotConfigured")}
+        </p>
+      );
+    }
+    if (schema.error) {
+      return (
+        <p
+          className="text-sm m-0 px-4 py-4"
+          style={{ color: "var(--vscode-errorForeground)" }}
+        >
+          {t("topic.schemaError", { error: schema.error })}
+        </p>
+      );
+    }
+    if (!schema.key && !schema.value) {
+      return (
+        <p className="text-vscode-desc text-sm m-0 px-4 py-4">
+          {t("topic.schemaNone")}
+        </p>
+      );
+    }
+    return (
+      <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {schema.key && (
+          <SchemaSubjectBlock label={t("topic.schemaKey")} info={schema.key} />
+        )}
+        {schema.value && (
+          <SchemaSubjectBlock
+            label={t("topic.schemaValue")}
+            info={schema.value}
+          />
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section className="rounded-xl border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-vscode-border-subtle">
+        <h2 className="text-sm font-semibold m-0 text-vscode-heading-fg">
+          {t("topic.schema")}
+        </h2>
+      </div>
+      {body()}
+    </section>
+  );
+}
+
+function SchemaSubjectBlock({
+  label,
+  info,
+}: {
+  label: string;
+  info: SchemaVersionInfo;
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-2 min-w-0">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs font-semibold text-vscode-heading-fg">
+          {label}
+        </span>
+        <TypeBadge>{SCHEMA_TYPE_LABEL[info.schemaType]}</TypeBadge>
+        <MetaChip label={t("schema.id")} value={info.id} />
+        <MetaChip label={t("schema.version")} value={`v${info.version}`} />
+      </div>
+      <span className="text-[11px] text-vscode-desc font-mono break-all">
+        {info.subject}
+      </span>
+      <pre className="text-xs font-mono bg-vscode-surface border border-vscode-border-subtle rounded-md p-2.5 m-0 whitespace-pre-wrap break-all max-h-64 overflow-auto">
+        {formatSchema(info.schema, info.schemaType)}
+      </pre>
+    </div>
+  );
+}
+

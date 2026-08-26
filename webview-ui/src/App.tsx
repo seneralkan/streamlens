@@ -19,6 +19,14 @@ import type {
   ProduceOptions,
   ProduceStatus,
 } from "../../shared/message";
+import type {
+  CompatibilityCheckResult,
+  SchemaRegisterResult,
+  SchemaValidationResult,
+  SubjectDetail,
+  SubjectSummary,
+  TopicSchemas,
+} from "../../shared/schema";
 import Welcome from "./components/Welcome";
 import ClusterForm from "./components/ClusterForm";
 import ClusterOverviewView from "./components/ClusterOverviewView";
@@ -27,6 +35,7 @@ import CreateTopicView from "./components/CreateTopicView";
 import ConsumerGroupDetailView from "./components/ConsumerGroupDetailView";
 import MessageViewer from "./components/MessageViewer";
 import ProducerView from "./components/ProducerView";
+import SchemaRegistryView from "./components/SchemaRegistryView";
 import { I18nProvider, normalizeLocale, type Locale } from "./i18n";
 
 /** Hard cap on the viewer ring buffer regardless of user setting. */
@@ -65,6 +74,22 @@ export default function App() {
   const [produceStatus, setProduceStatus] = useState<
     ProduceStatus | undefined
   >();
+  const [subjectList, setSubjectList] = useState<SubjectSummary[] | undefined>();
+  const [subjectError, setSubjectError] = useState<string | undefined>();
+  const [subjectDetail, setSubjectDetail] = useState<
+    SubjectDetail | undefined
+  >();
+  const [schemaValidation, setSchemaValidation] = useState<
+    SchemaValidationResult | undefined
+  >();
+  const [compatibility, setCompatibility] = useState<
+    CompatibilityCheckResult | undefined
+  >();
+  const [registerResult, setRegisterResult] = useState<
+    SchemaRegisterResult | undefined
+  >();
+  const [clusterTopics, setClusterTopics] = useState<string[] | undefined>();
+  const [topicSchema, setTopicSchema] = useState<TopicSchemas | undefined>();
 
   useEffect(() => {
     const unsubscribe = onHostMessage((message) => {
@@ -97,6 +122,22 @@ export default function App() {
           if (message.payload.view !== "producer") {
             setProducedRecords([]);
             setProduceStatus(undefined);
+          }
+          if (
+            message.payload.view !== "topicDetail" &&
+            message.payload.view !== "messageViewer" &&
+            message.payload.view !== "producer"
+          ) {
+            setTopicSchema(undefined);
+          }
+          if (message.payload.view !== "schemaRegistry") {
+            setSubjectList(undefined);
+            setSubjectError(undefined);
+            setSubjectDetail(undefined);
+            setSchemaValidation(undefined);
+            setCompatibility(undefined);
+            setRegisterResult(undefined);
+            setClusterTopics(undefined);
           }
           break;
         case "clusterOverview":
@@ -143,6 +184,28 @@ export default function App() {
         case "produceStatus":
           setProduceStatus(message.payload);
           break;
+        case "topicSchema":
+          setTopicSchema(message.payload);
+          break;
+        case "subjectList":
+          setSubjectList(message.payload.subjects);
+          setSubjectError(message.payload.error);
+          break;
+        case "subjectDetail":
+          setSubjectDetail(message.payload);
+          break;
+        case "schemaValidation":
+          setSchemaValidation(message.payload);
+          break;
+        case "compatibilityResult":
+          setCompatibility(message.payload);
+          break;
+        case "registerResult":
+          setRegisterResult(message.payload);
+          break;
+        case "clusterTopics":
+          setClusterTopics(message.payload.topics);
+          break;
       }
     });
 
@@ -169,6 +232,7 @@ export default function App() {
               messages={messages}
               status={consumeStatus}
               bufferLimit={bufferLimit}
+              schema={topicSchema}
               onStart={(options: ConsumeOptions) =>
                 vscode.postMessage({
                   command: "startConsume",
@@ -186,6 +250,7 @@ export default function App() {
               topic={route.topic}
               records={producedRecords}
               status={produceStatus}
+              schema={topicSchema}
               onProduce={(options: ProduceOptions) =>
                 vscode.postMessage({
                   command: "produceMessages",
@@ -217,6 +282,7 @@ export default function App() {
               topic={route.topic}
               detail={topicDetail}
               result={topicResult}
+              schema={topicSchema}
             />
           )}
           {route.view === "createTopic" && (
@@ -229,6 +295,20 @@ export default function App() {
               detail={groupDetail}
               preview={offsetPreview}
               result={groupResult}
+            />
+          )}
+          {route.view === "schemaRegistry" && (
+            <SchemaRegistryView
+              clusterId={route.clusterId}
+              subjects={subjectList}
+              error={subjectError}
+              detail={subjectDetail}
+              create={route.create}
+              editSubject={route.editSubject}
+              topics={clusterTopics}
+              validation={schemaValidation}
+              compatibility={compatibility}
+              registerResult={registerResult}
             />
           )}
         </div>

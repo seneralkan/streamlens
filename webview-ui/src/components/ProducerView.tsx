@@ -9,6 +9,9 @@ import type {
   ProduceStatus,
 } from "../../../shared/message";
 import { DESERIALIZER_LABELS } from "../../../shared/message";
+import type { SchemaVersionInfo, TopicSchemas } from "../../../shared/schema";
+import { SCHEMA_TYPE_LABEL } from "../../../shared/schema";
+import { vscode } from "../vscode";
 import { useT } from "../i18n";
 import {
   Button,
@@ -18,6 +21,7 @@ import {
   Section,
   Select,
   TextInput,
+  TypeBadge,
   useResizableWidth,
 } from "./ui";
 
@@ -28,6 +32,7 @@ const SERIALIZER_IDS: DeserializerId[] = [
   "base64",
   "avro",
   "protobuf",
+  "schema-registry",
 ];
 
 const ROW_HEIGHT = 34;
@@ -35,6 +40,99 @@ const OVERSCAN = 8;
 
 function schemaNeeded(id: DeserializerId): boolean {
   return id === "avro" || id === "protobuf";
+}
+
+/**
+ * Builds an editable JSON skeleton from an Avro or JSON schema so the producer
+ * can pre-fill schema-conformant fields for the user to edit.
+ */
+function buildSkeleton(info: SchemaVersionInfo): string {
+  try {
+    const parsed = JSON.parse(info.schema);
+    const sample =
+      info.schemaType === "JSON"
+        ? sampleFromJsonSchema(parsed)
+        : sampleFromAvro(parsed);
+    return JSON.stringify(sample, null, 2);
+  } catch {
+    return "{}";
+  }
+}
+
+function sampleFromAvro(schema: unknown): unknown {
+  if (typeof schema === "string") {
+    return primitiveSample(schema);
+  }
+  if (Array.isArray(schema)) {
+    // union — pick the first non-null branch
+    const branch = schema.find((s) => s !== "null") ?? "null";
+    return branch === "null" ? null : sampleFromAvro(branch);
+  }
+  if (schema && typeof schema === "object") {
+    const s = schema as Record<string, unknown>;
+    switch (s.type) {
+      case "record":
+        return Object.fromEntries(
+          ((s.fields as { name: string; type: unknown }[]) ?? []).map((f) => [
+            f.name,
+            sampleFromAvro(f.type),
+          ])
+        );
+      case "array":
+        return [sampleFromAvro(s.items)];
+      case "map":
+        return { key: sampleFromAvro(s.values) };
+      case "enum":
+        return (s.symbols as string[])?.[0] ?? "";
+      default:
+        return primitiveSample(String(s.type));
+    }
+  }
+  return null;
+}
+
+function primitiveSample(type: string): unknown {
+  switch (type) {
+    case "long":
+    case "int":
+      return 0;
+    case "double":
+    case "float":
+      return 0.0;
+    case "boolean":
+      return false;
+    case "null":
+      return null;
+    default:
+      return "";
+  }
+}
+
+function sampleFromJsonSchema(schema: unknown): unknown {
+  if (!schema || typeof schema !== "object") {
+    return null;
+  }
+  const s = schema as Record<string, unknown>;
+  const type = Array.isArray(s.type) ? s.type[0] : s.type;
+  switch (type) {
+    case "object": {
+      const props = (s.properties as Record<string, unknown>) ?? {};
+      return Object.fromEntries(
+        Object.entries(props).map(([k, v]) => [k, sampleFromJsonSchema(v)])
+      );
+    }
+    case "array":
+      return [sampleFromJsonSchema(s.items)];
+    case "integer":
+    case "number":
+      return 0;
+    case "boolean":
+      return false;
+    case "null":
+      return null;
+    default:
+      return "";
+  }
 }
 
 /**
@@ -90,6 +188,7 @@ export default function ProducerView({
   topic,
   records,
   status,
+  schema,
   onProduce,
   onStop,
   onClear,
@@ -98,6 +197,7 @@ export default function ProducerView({
   topic: string;
   records: ProducedRecord[];
   status?: ProduceStatus;
+  schema?: TopicSchemas;
   onProduce: (options: ProduceOptions) => void;
   onStop: () => void;
   onClear: () => void;
@@ -117,6 +217,11 @@ export default function ProducerView({
   const [headersMode, setHeadersMode] = useState<"pairs" | "json">("pairs");
   const [headersJson, setHeadersJson] = useState("");
   const [headersError, setHeadersError] = useState<string | undefined>();
+
+  // Client-side validation error (e.g. producing to a schema'd topic without
+  // Schema Registry serialization). Shown in the prominent error banner.
+  const [validationError, setValidationError] = useState<string | undefined>();
+  const [errorDismissed, setErrorDismissed] = useState(false);
 
   const [recordsAtATime, setRecordsAtATime] = useState(1);
   const [randomKeys, setRandomKeys] = useState(false);
@@ -146,12 +251,59 @@ export default function ProducerView({
     return () => clearInterval(id);
   }, [running]);
 
+  // Fetch the topic's registry schema so the producer can encode against it.
+  useEffect(() => {
+    vscode.postMessage({
+      command: "requestTopicSchema",
+      payload: { clusterId, topic },
+    });
+    // Reset transient validation errors when the target topic changes.
+    setValidationError(undefined);
+  }, [clusterId, topic]);
+
+  // When the topic has a registry schema, default to "schema-registry"
+  // serialization and pre-fill schema-conformant JSON skeletons. Key and value
+  // are tracked independently so a schema added later (e.g. a key schema
+  // registered after the value) is picked up on the next schema refresh.
+  const valueAutoRef = useRef(false);
+  const keyAutoRef = useRef(false);
+  useEffect(() => {
+    if (!schema?.registryConfigured) {
+      return;
+    }
+    if (schema.value && !valueAutoRef.current) {
+      valueAutoRef.current = true;
+      setValueSerializer("schema-registry");
+      setValueText((prev) => (prev.trim() === "" ? buildSkeleton(schema.value!) : prev));
+    }
+    if (schema.key && !keyAutoRef.current) {
+      keyAutoRef.current = true;
+      setKeySerializer("schema-registry");
+      setKeyText((prev) => (prev.trim() === "" ? buildSkeleton(schema.key!) : prev));
+    }
+  }, [schema]);
+
   const filtered = useMemo(
     () => applyColumnFilters(records, topic, filters),
     [records, topic, filters]
   );
 
   const produce = () => {
+    // Schema enforcement: a topic with a registered schema must be produced
+    // through Schema Registry serialization, otherwise the written bytes won't
+    // conform to the schema and downstream consumers will fail to decode.
+    if (schema?.registryConfigured) {
+      if (schema.value && valueSerializer !== "schema-registry") {
+        setValidationError(t("producer.schemaRequiredValue"));
+        return;
+      }
+      if (schema.key && keySerializer !== "schema-registry") {
+        setValidationError(t("producer.schemaRequiredKey"));
+        return;
+      }
+    }
+    setValidationError(undefined);
+
     let builtHeaders: ProduceHeader[];
     if (headersMode === "json") {
       const parsed = parseJsonHeaders(headersJson);
@@ -217,6 +369,13 @@ export default function ProducerView({
   const removeHeader = (i: number) =>
     setHeaders((prev) => prev.filter((_, idx) => idx !== i));
 
+  // The active produce error: local validation takes precedence over the
+  // host-reported status error. Re-show the banner whenever it changes.
+  const produceError = validationError ?? status?.error;
+  useEffect(() => {
+    setErrorDismissed(false);
+  }, [produceError]);
+
   return (
     <div className="flex flex-col h-full min-h-0">
       <header className="flex items-center justify-between px-4 py-2.5 border-b border-vscode-border">
@@ -229,15 +388,37 @@ export default function ProducerView({
           </span>
           <StatusPill status={status} />
         </div>
-        <button
-          onClick={onClear}
-          title={t("common.clear")}
-          className="text-vscode-desc hover:text-vscode-fg p-1 rounded"
-          aria-label={t("common.clear")}
-        >
-          🗑
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() =>
+              vscode.postMessage({
+                command: "requestTopicSchema",
+                payload: { clusterId, topic },
+              })
+            }
+            title={t("producer.refreshSchema")}
+            className="text-vscode-desc hover:text-vscode-fg p-1 rounded"
+            aria-label={t("producer.refreshSchema")}
+          >
+            ↻
+          </button>
+          <button
+            onClick={onClear}
+            title={t("common.clear")}
+            className="text-vscode-desc hover:text-vscode-fg p-1 rounded"
+            aria-label={t("common.clear")}
+          >
+            🗑
+          </button>
+        </div>
       </header>
+
+      {produceError && !errorDismissed && (
+        <ProduceErrorBanner
+          message={produceError}
+          onDismiss={() => setErrorDismissed(true)}
+        />
+      )}
 
       <div className="flex flex-1 min-h-0">
         {/* Configuration panel (resizable width) */}
@@ -249,6 +430,9 @@ export default function ProducerView({
             <SectionTitle>{t("common.configuration")}</SectionTitle>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-3">
+            {schema?.registryConfigured && (schema.key || schema.value) && (
+              <ProducerSchemaHint schema={schema} />
+            )}
             <Section dense title={t("common.key")}>
               <div className="flex flex-col gap-2">
                 <LabeledSelect
@@ -641,11 +825,6 @@ export default function ProducerView({
             <span>
               {t("common.elapsed", { elapsed: formatElapsed(elapsedMs) })}
             </span>
-            {status?.error && (
-              <span style={{ color: "var(--vscode-errorForeground)" }}>
-                {status.error}
-              </span>
-            )}
           </div>
         </main>
       </div>
@@ -656,6 +835,83 @@ export default function ProducerView({
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="text-sm font-semibold m-0 text-vscode-fg">{children}</h2>
+  );
+}
+
+/** A prominent, dismissible error banner for produce failures. */
+function ProduceErrorBanner({
+  message,
+  onDismiss,
+}: {
+  message: string;
+  onDismiss: () => void;
+}) {
+  const t = useT();
+  return (
+    <div
+      role="alert"
+      className="mx-4 mt-3 rounded-md border px-3 py-2.5 flex items-start gap-3"
+      style={{
+        borderColor:
+          "var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground))",
+        background: "var(--vscode-inputValidation-errorBackground, transparent)",
+      }}
+    >
+      <span
+        aria-hidden
+        className="text-base leading-none mt-0.5 shrink-0"
+        style={{ color: "var(--vscode-errorForeground)" }}
+      >
+        ⛔
+      </span>
+      <div className="flex-1 min-w-0">
+        <div
+          className="text-xs font-semibold"
+          style={{ color: "var(--vscode-errorForeground)" }}
+        >
+          {t("producer.errorTitle")}
+        </div>
+        <div className="text-xs text-vscode-fg break-words mt-0.5">
+          {message}
+        </div>
+      </div>
+      <button
+        onClick={onDismiss}
+        aria-label={t("common.dismiss")}
+        title={t("common.dismiss")}
+        className="text-vscode-desc hover:text-vscode-fg p-0.5 rounded shrink-0 leading-none"
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
+/** Shows the topic's registry schema so the producer encodes against it. */
+function ProducerSchemaHint({ schema }: { schema: TopicSchemas }) {
+  const t = useT();
+  const rows: { label: string; info: SchemaVersionInfo }[] = [];
+  if (schema.key) {
+    rows.push({ label: t("topic.schemaKey"), info: schema.key });
+  }
+  if (schema.value) {
+    rows.push({ label: t("topic.schemaValue"), info: schema.value });
+  }
+  return (
+    <div className="rounded-lg border border-vscode-border-strong bg-vscode-surface-raised p-3 flex flex-col gap-1.5">
+      <span className="text-[11px] uppercase tracking-wide text-vscode-desc font-medium">
+        {t("topic.schema")}
+      </span>
+      {rows.map((r, i) => (
+        <div key={i} className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-vscode-fg w-10">{r.label}</span>
+          <TypeBadge>{SCHEMA_TYPE_LABEL[r.info.schemaType]}</TypeBadge>
+          <span className="text-[11px] text-vscode-desc font-mono break-all">
+            {r.info.subject}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 

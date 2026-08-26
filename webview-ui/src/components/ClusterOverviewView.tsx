@@ -56,6 +56,17 @@ export default function ClusterOverviewView({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="secondary"
+              onClick={() =>
+                vscode.postMessage({
+                  command: "requestOverview",
+                  payload: { clusterId: overview.id },
+                })
+              }
+            >
+              {t("common.refresh")}
+            </Button>
             {connected ? (
               <Button
                 variant="secondary"

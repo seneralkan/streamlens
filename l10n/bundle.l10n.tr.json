@@ -55,5 +55,16 @@
   "Topic · {0}": "Topic · {0}",
   "Group · {0}": "Grup · {0}",
   "Consume · {0}": "Tüket · {0}",
-  "Produce · {0}": "Üret · {0}"
+  "Produce · {0}": "Üret · {0}",
+  "Schema · {0}": "Şema · {0}",
+  "Schema Registry": "Schema Registry",
+  "No Schema Registry configured for this cluster.": "Bu cluster için Schema Registry tanımlı değil.",
+  "Schema Registry {0}: {1} {2}": "Schema Registry {0}: {1} {2}",
+  "Schema Registry request timed out: {0}": "Schema Registry isteği zaman aşımına uğradı: {0}",
+  "Failed to decode Avro: {0}": "Avro çözümlenemedi: {0}",
+  "Schema id {0} not found in the registry.": "{0} şema id'si registry'de bulunamadı.",
+  "Protobuf schema-registry auto-decode is not supported yet.": "Protobuf schema-registry otomatik çözümleme henüz desteklenmiyor.",
+  "Protobuf schema-registry produce is not supported yet.": "Protobuf schema-registry üretimi henüz desteklenmiyor.",
+  "Schema Registry is not configured for this cluster.": "Bu cluster için Schema Registry tanımlı değil.",
+  "No schema registered for subject \"{0}\".": "\"{0}\" subject'i için kayıtlı şema yok."
 }

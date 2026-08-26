@@ -2,8 +2,14 @@ import * as avro from "avsc";
 import * as protobuf from "protobufjs";
 import { l10n } from "vscode";
 import type { DeserializerId } from "../../shared/message";
+import type { SchemaType } from "../../shared/schema";
 import type { DecodeContext } from "./deserializers";
 import { toMessage } from "./deserializers";
+import {
+  collectMessageTypes,
+  encodeMessageIndexes,
+  parseProto,
+} from "./confluentProto";
 
 /**
  * Serializers (encoders) mirroring the deserializers. Each turns editor text
@@ -121,6 +127,130 @@ export function encodeField(
 ): Buffer | null {
   const serializer = SERIALIZERS[id] ?? autoSerializer;
   return serializer.encode(text, ctx);
+}
+
+/** A registry schema resolved for a subject (id + schema text + type). */
+export interface ResolvedSchema {
+  id: number;
+  schema: string;
+  schemaType: SchemaType;
+}
+
+/** Wraps a payload in the Confluent wire format: magic 0x00 + 4-byte BE id. */
+function frameConfluent(id: number, payload: Buffer): Buffer {
+  const header = Buffer.alloc(4);
+  header.writeUInt32BE(id, 0);
+  return Buffer.concat([Buffer.from([0x00]), header, payload]);
+}
+
+/**
+ * Encodes editor JSON into a Confluent-framed buffer using a registry schema.
+ * Avro records are Avro-encoded; JSON Schema payloads are sent as JSON bytes.
+ * The value is validated against the schema (avsc throws on a mismatch).
+ */
+export function encodeRegistryField(
+  text: string,
+  resolved: ResolvedSchema
+): Buffer | null {
+  if (text.trim() === "") {
+    return null;
+  }
+  if (resolved.schemaType === "AVRO") {
+    const type = avro.Type.forSchema(JSON.parse(resolved.schema));
+    return frameConfluent(resolved.id, type.toBuffer(JSON.parse(text)));
+  }
+  if (resolved.schemaType === "JSON") {
+    const parsed = JSON.parse(text);
+    return frameConfluent(resolved.id, Buffer.from(JSON.stringify(parsed), "utf8"));
+  }
+  if (resolved.schemaType === "PROTOBUF") {
+    const root = parseProto(resolved.schema);
+    const types = collectMessageTypes(root);
+    if (types.length === 0) {
+      throw new Error(l10n.t("Protobuf schema has no message types."));
+    }
+    // Encode against the first top-level message (message-index [0]).
+    const type = types[0];
+    const message = type.create(JSON.parse(text));
+    const payload = Buffer.from(type.encode(message).finish());
+    return frameConfluent(
+      resolved.id,
+      Buffer.concat([encodeMessageIndexes([0]), payload])
+    );
+  }
+  throw new Error(
+    l10n.t("Unsupported schema type for produce: {0}", resolved.schemaType)
+  );
+}
+
+/** Generates a random, schema-conformant JSON value for auto produce. */
+export function randomRegistryValue(resolved: ResolvedSchema): string {
+  if (resolved.schemaType === "AVRO") {
+    const type = avro.Type.forSchema(JSON.parse(resolved.schema));
+    return JSON.stringify(type.random(), null, 2);
+  }
+  if (resolved.schemaType === "PROTOBUF") {
+    return protoSkeleton(resolved.schema);
+  }
+  return "{}";
+}
+
+/** Builds an editable JSON skeleton for a registry schema (for the editor). */
+export function schemaSkeleton(resolved: ResolvedSchema): string {
+  try {
+    if (resolved.schemaType === "AVRO") {
+      const type = avro.Type.forSchema(JSON.parse(resolved.schema));
+      return JSON.stringify(type.random(), null, 2);
+    }
+    if (resolved.schemaType === "PROTOBUF") {
+      return protoSkeleton(resolved.schema);
+    }
+  } catch {
+    // fall through to empty object
+  }
+  return "{}";
+}
+
+/** Builds a JSON skeleton object for the first message type of a .proto file. */
+function protoSkeleton(schema: string): string {
+  const root = parseProto(schema);
+  const types = collectMessageTypes(root);
+  if (types.length === 0) {
+    return "{}";
+  }
+  const type = types[0];
+  const sample: Record<string, unknown> = {};
+  for (const field of type.fieldsArray) {
+    sample[field.name] = field.repeated ? [] : protoFieldSample(field);
+  }
+  return JSON.stringify(sample, null, 2);
+}
+
+/** Returns a default sample value for a single Protobuf field. */
+function protoFieldSample(field: protobuf.Field): unknown {
+  switch (field.type) {
+    case "string":
+      return "";
+    case "bool":
+      return false;
+    case "double":
+    case "float":
+    case "int32":
+    case "int64":
+    case "uint32":
+    case "uint64":
+    case "sint32":
+    case "sint64":
+    case "fixed32":
+    case "fixed64":
+    case "sfixed32":
+    case "sfixed64":
+      return 0;
+    case "bytes":
+      return "";
+    default:
+      return {};
+  }
 }
 
 export { toMessage };
