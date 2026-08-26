@@ -161,6 +161,30 @@
         "title": "%cmd.editSchema.title%",
         "category": "StreamLens",
         "icon": "$(edit)"
+      },
+      {
+        "command": "streamlens.deleteSchema",
+        "title": "%cmd.deleteSchema.title%",
+        "category": "StreamLens",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "streamlens.topicActions",
+        "title": "%cmd.topicActions.title%",
+        "category": "StreamLens",
+        "icon": "$(add)"
+      },
+      {
+        "command": "streamlens.groupActions",
+        "title": "%cmd.groupActions.title%",
+        "category": "StreamLens",
+        "icon": "$(add)"
+      },
+      {
+        "command": "streamlens.subjectActions",
+        "title": "%cmd.subjectActions.title%",
+        "category": "StreamLens",
+        "icon": "$(add)"
       }
     ],
     "menus": {
@@ -238,9 +262,19 @@
           "group": "1_schema@1"
         },
         {
+          "command": "streamlens.subjectActions",
+          "when": "view == streamlens.clusters && viewItem == streamlens.subject",
+          "group": "inline@0"
+        },
+        {
           "command": "streamlens.editSchema",
           "when": "view == streamlens.clusters && viewItem == streamlens.subject",
-          "group": "inline@1"
+          "group": "1_schema@1"
+        },
+        {
+          "command": "streamlens.deleteSchema",
+          "when": "view == streamlens.clusters && viewItem == streamlens.subject",
+          "group": "1_schema@2"
         },
         {
           "command": "streamlens.createTopic",
@@ -248,14 +282,9 @@
           "group": "1_topic@1"
         },
         {
-          "command": "streamlens.consumeMessages",
+          "command": "streamlens.topicActions",
           "when": "view == streamlens.clusters && viewItem =~ /streamlens.topic/",
           "group": "inline@0"
-        },
-        {
-          "command": "streamlens.produceMessages",
-          "when": "view == streamlens.clusters && viewItem =~ /streamlens.topic/",
-          "group": "inline@1"
         },
         {
           "command": "streamlens.consumeMessages",
@@ -273,9 +302,14 @@
           "group": "1_topic@2"
         },
         {
-          "command": "streamlens.deleteConsumerGroup",
+          "command": "streamlens.groupActions",
           "when": "view == streamlens.clusters && viewItem == streamlens.group",
-          "group": "inline@1"
+          "group": "inline@0"
+        },
+        {
+          "command": "streamlens.openGroupDetail",
+          "when": "view == streamlens.clusters && viewItem == streamlens.group",
+          "group": "1_group@0"
         },
         {
           "command": "streamlens.deleteConsumerGroup",
@@ -326,6 +360,22 @@
         },
         {
           "command": "streamlens.deleteConsumerGroup",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.deleteSchema",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.topicActions",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.groupActions",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.subjectActions",
           "when": "false"
         }
       ]

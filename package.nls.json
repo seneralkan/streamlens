@@ -19,5 +19,9 @@
   "cmd.deleteConsumerGroup.title": "Delete Consumer Group",
   "cmd.openSchemaRegistry.title": "Open Schema Registry",
   "cmd.createSchema.title": "New Schema",
-  "cmd.editSchema.title": "Edit Schema"
+  "cmd.editSchema.title": "Edit Schema",
+  "cmd.deleteSchema.title": "Delete Schema",
+  "cmd.topicActions.title": "Topic Actions",
+  "cmd.groupActions.title": "Consumer Group Actions",
+  "cmd.subjectActions.title": "Schema Actions"
 }

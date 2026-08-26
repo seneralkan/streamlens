@@ -199,6 +199,27 @@ export class SchemaRegistryController {
   }
 
   /**
+   * Deletes a subject (and all versions) from the registry. Permanent removal
+   * lets the same subject be re-created cleanly afterwards.
+   */
+  async deleteSubject(
+    clusterId: string,
+    subject: string
+  ): Promise<{ ok: boolean; subject: string; error?: string }> {
+    try {
+      const client = await this.requireClient(clusterId);
+      await client.deleteSubject(subject, true);
+      return { ok: true, subject };
+    } catch (err) {
+      return {
+        ok: false,
+        subject,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  /**
    * Latest schema for a subject (id + schema + type), or undefined when the
    * registry is unconfigured or the subject does not exist. Used by the
    * schema-aware producer to encode + frame values.

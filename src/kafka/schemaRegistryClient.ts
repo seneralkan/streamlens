@@ -256,4 +256,19 @@ export class SchemaRegistryClient {
       { compatibility: level }
     );
   }
+
+  /**
+   * Deletes a subject and all its versions. Soft delete by default; pass
+   * permanent to also remove the underlying schema so the subject can be
+   * re-registered cleanly. Returns the deleted version numbers.
+   */
+  async deleteSubject(subject: string, permanent = false): Promise<number[]> {
+    const path = `/subjects/${encodeURIComponent(subject)}`;
+    const versions = await this.request<number[]>("DELETE", path);
+    if (permanent) {
+      await this.request<number[]>("DELETE", `${path}?permanent=true`);
+    }
+    this.idCache.clear();
+    return versions;
+  }
 }

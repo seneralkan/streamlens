@@ -555,6 +555,7 @@ export class StreamLensPanel {
             message.payload.clusterId,
             message.payload.groupId
           );
+          void vscode.commands.executeCommand("streamlens.refresh");
         }
         return;
       }

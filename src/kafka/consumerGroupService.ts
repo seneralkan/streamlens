@@ -96,12 +96,15 @@ export async function getConsumerGroupDetail(
     }))
     .sort((a, b) => a.memberId.localeCompare(b.memberId));
 
-  // Map partition ownership by (topic, partition) → memberId.
-  const ownerByKey = new Map<string, string>();
+  // Map partition ownership by (topic, partition) → member.
+  const ownerByKey = new Map<string, { memberId: string; clientId: string }>();
   for (const m of members) {
     for (const a of m.assignments) {
       for (const p of a.partitions) {
-        ownerByKey.set(`${a.topic}/${p}`, m.memberId);
+        ownerByKey.set(`${a.topic}/${p}`, {
+          memberId: m.memberId,
+          clientId: m.clientId,
+        });
       }
     }
   }
@@ -109,14 +112,17 @@ export async function getConsumerGroupDetail(
   const committed = await admin.fetchOffsets({ groupId });
   const topics = committed.map((t) => t.topic);
 
-  // Fetch end offsets per topic in parallel.
-  const endOffsetsByTopic = new Map<string, Map<number, string>>();
+  // Fetch start (low) and end (high) offsets per topic in parallel.
+  const boundsByTopic = new Map<
+    string,
+    Map<number, { low: string; high: string }>
+  >();
   await Promise.all(
     topics.map(async (topic) => {
       const offsets = await admin.fetchTopicOffsets(topic);
-      endOffsetsByTopic.set(
+      boundsByTopic.set(
         topic,
-        new Map(offsets.map((o) => [o.partition, o.high]))
+        new Map(offsets.map((o) => [o.partition, { low: o.low, high: o.high }]))
       );
     })
   );
@@ -124,19 +130,24 @@ export async function getConsumerGroupDetail(
   const offsets: GroupPartitionOffset[] = [];
   for (const t of committed) {
     for (const p of t.partitions) {
-      const endOffset = endOffsetsByTopic.get(t.topic)?.get(p.partition) ?? "0";
+      const bounds = boundsByTopic.get(t.topic)?.get(p.partition);
+      const endOffset = bounds?.high ?? "0";
+      const startOffset = bounds?.low ?? "0";
       const committedOffset = p.offset === "-1" ? null : p.offset;
       const lag =
         committedOffset === null
           ? null
           : Math.max(0, Number(endOffset) - Number(committedOffset));
+      const owner = ownerByKey.get(`${t.topic}/${p.partition}`);
       offsets.push({
         topic: t.topic,
         partition: p.partition,
         committedOffset,
+        startOffset,
         endOffset,
         lag,
-        memberId: ownerByKey.get(`${t.topic}/${p.partition}`),
+        memberId: owner?.memberId,
+        clientId: owner?.clientId,
       });
     }
   }
@@ -191,7 +202,7 @@ export function offsetResetBlockReason(
     .join(", ");
   const more = detail.members.length > 5 ? " …" : "";
   return l10n.t(
-    "Group is active (state: {0}, {1} members: {2}{3}). Stop these consumers before resetting offsets.",
+    "Group is active (state: {0}, {1} member(s): {2}{3}). Offset reset needs an empty group — stop these consumers first. If you already stopped them, wait a few seconds for the broker session to expire (a crashed consumer lingers until its session timeout), then refresh and retry.",
     detail.state ?? "",
     detail.members.length,
     who,
@@ -243,12 +254,13 @@ export async function previewOffsetReset(
 
 /**
  * Applies an offset reset. Recomputes the target offsets and commits them via
- * setOffsets so all four modes share one code path.
+ * setOffsets so all four modes share one code path. Returns the committed
+ * targets so callers can verify they persisted.
  */
 export async function applyOffsetReset(
   admin: Admin,
   req: OffsetResetRequest
-): Promise<number> {
+): Promise<{ partition: number; offset: string }[]> {
   const targets = await computeTargetOffsets(admin, req);
   await admin.setOffsets({
     groupId: req.groupId,
@@ -258,7 +270,32 @@ export async function applyOffsetReset(
       offset: t.offset,
     })),
   });
-  return targets.length;
+  return targets;
+}
+
+/**
+ * Reads back the group's committed offsets for a topic and returns the
+ * partitions whose committed value does not match the requested target. A
+ * non-empty result means the reset did not stick — typically because a live
+ * consumer re-committed its own position right after the reset.
+ */
+export async function verifyOffsetReset(
+  admin: Admin,
+  groupId: string,
+  topic: string,
+  targets: { partition: number; offset: string }[]
+): Promise<number[]> {
+  const current = await admin.fetchOffsets({ groupId, topics: [topic] });
+  const byPartition = new Map<number, string>();
+  for (const t of current) {
+    for (const p of t.partitions) {
+      byPartition.set(p.partition, p.offset);
+    }
+  }
+  return targets
+    .filter((t) => byPartition.get(t.partition) !== t.offset)
+    .map((t) => t.partition)
+    .sort((a, b) => a - b);
 }
 
 /** Resolves per-partition target offsets for a reset request. */
