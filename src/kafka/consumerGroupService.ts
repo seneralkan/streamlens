@@ -1,5 +1,6 @@
 import type { Admin } from "kafkajs";
 import { AssignerProtocol } from "kafkajs";
+import { l10n } from "vscode";
 import type {
   ConsumerGroupDetail,
   ConsumerGroupState,
@@ -179,14 +180,23 @@ export function offsetResetBlockReason(
   }
   if (detail.members.length === 0) {
     // No members but a transitional state (e.g. rebalancing).
-    return `Grup "${detail.state}" durumunda. Offset sıfırlama yalnızca "Empty" durumdaki gruplarda yapılabilir; birkaç saniye sonra tekrar deneyin.`;
+    return l10n.t(
+      'Group is in "{0}" state. Offset reset is only allowed for groups in the "Empty" state; try again in a few seconds.',
+      detail.state ?? ""
+    );
   }
   const who = detail.members
     .slice(0, 5)
     .map((m) => `${m.clientId || m.memberId}@${m.clientHost}`)
     .join(", ");
   const more = detail.members.length > 5 ? " …" : "";
-  return `Grup aktif (durum: ${detail.state}, ${detail.members.length} üye: ${who}${more}). Offset sıfırlamadan önce bu tüketicileri durdurun.`;
+  return l10n.t(
+    "Group is active (state: {0}, {1} members: {2}{3}). Stop these consumers before resetting offsets.",
+    detail.state ?? "",
+    detail.members.length,
+    who,
+    more
+  );
 }
 
 /**
@@ -258,7 +268,7 @@ async function computeTargetOffsets(
 ): Promise<{ partition: number; offset: string }[]> {
   if (req.mode === "timestamp") {
     if (req.timestamp == null) {
-      throw new Error("Zaman damgası gerekli.");
+      throw new Error(l10n.t("Timestamp is required."));
     }
     const byTs = await admin.fetchTopicOffsetsByTimestamp(
       req.topic,
@@ -271,7 +281,7 @@ async function computeTargetOffsets(
 
   if (req.mode === "specific") {
     if (req.offset == null || req.offset.trim() === "") {
-      throw new Error("Hedef offset gerekli.");
+      throw new Error(l10n.t("Target offset is required."));
     }
     const target = req.offset.trim();
     // Clamp the requested offset into each partition's [low, high] range.

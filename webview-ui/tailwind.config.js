@@ -20,6 +20,27 @@ export default {
           "input-border": "var(--vscode-input-border)",
           "list-hover": "var(--vscode-list-hoverBackground)",
           error: "var(--vscode-errorForeground)",
+          // Role-based semantic tokens. These map to theme variables with
+          // graceful fallbacks so component surfaces, separators and states
+          // keep adequate (WCAG-friendly) contrast across theme switches,
+          // including high-contrast themes via --vscode-contrastBorder.
+          surface: "var(--vscode-editor-background)",
+          "surface-raised":
+            "var(--vscode-editorWidget-background, var(--vscode-sideBar-background, var(--vscode-editor-background)))",
+          "surface-hover": "var(--vscode-list-hoverBackground)",
+          "border-subtle":
+            "var(--vscode-widget-border, var(--vscode-panel-border))",
+          "border-strong":
+            "var(--vscode-contrastBorder, var(--vscode-widget-border, var(--vscode-panel-border)))",
+          "focus-ring": "var(--vscode-focusBorder)",
+          success: "var(--vscode-charts-green, var(--vscode-terminal-ansiGreen))",
+          warning:
+            "var(--vscode-charts-yellow, var(--vscode-editorWarning-foreground))",
+          danger: "var(--vscode-errorForeground)",
+          "badge-bg": "var(--vscode-badge-background)",
+          "badge-fg": "var(--vscode-badge-foreground)",
+          "heading-fg":
+            "var(--vscode-sideBarSectionHeader-foreground, var(--vscode-foreground))",
         },
       },
       fontFamily: {

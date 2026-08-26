@@ -74,6 +74,11 @@ export class MessageProducerSession {
       const encoded: { key: string | null; value: string | null; size: number }[] =
         [];
 
+      // Headers are the same for every record in a batch; compute once.
+      const sentHeaders = this.options.headers.filter(
+        (h) => h.key.trim() !== ""
+      );
+
       for (let i = 0; i < count; i++) {
         const keyText = this.options.generateRandomKeys
           ? randomUUID()
@@ -95,11 +100,9 @@ export class MessageProducerSession {
         if (this.options.partition != null && this.options.partition >= 0) {
           message.partition = this.options.partition;
         }
-        if (this.options.headers.length > 0) {
+        if (sentHeaders.length > 0) {
           message.headers = Object.fromEntries(
-            this.options.headers
-              .filter((h) => h.key.trim() !== "")
-              .map((h) => [h.key, h.value])
+            sentHeaders.map((h) => [h.key, h.value])
           );
         }
         messages.push(message);
@@ -120,7 +123,12 @@ export class MessageProducerSession {
 
       // Map results back to records. send() returns one entry per partition
       // written to with a baseOffset; approximate per-record offsets.
-      const records = this.buildRecords(encoded, metadata, durationMs);
+      const records = this.buildRecords(
+        encoded,
+        metadata,
+        durationMs,
+        sentHeaders
+      );
       this.produced += records.length;
       this.callbacks.onRecords(records);
       this.callbacks.onStatus({
@@ -143,7 +151,8 @@ export class MessageProducerSession {
   private buildRecords(
     encoded: { key: string | null; value: string | null; size: number }[],
     metadata: { partition: number; baseOffset?: string; offset?: string; timestamp?: string }[],
-    durationMs: number
+    durationMs: number,
+    headers: { key: string; value: string }[]
   ): ProducedRecord[] {
     const now = String(Date.now());
     // Single partition write is the common case: increment from baseOffset.
@@ -156,6 +165,7 @@ export class MessageProducerSession {
       timestamp: first?.timestamp ?? now,
       key: e.key,
       value: e.value,
+      headers,
       durationMs,
       size: e.size,
     }));

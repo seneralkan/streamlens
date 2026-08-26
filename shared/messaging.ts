@@ -78,7 +78,7 @@ export type WebviewToHostMessage =
 
 /** Messages sent from the extension host to the webview. */
 export type HostToWebviewMessage =
-  | { command: "init"; payload: { version: string } }
+  | { command: "init"; payload: { version: string; locale: string } }
   | { command: "navigate"; payload: WebviewRoute }
   | { command: "clusterOverview"; payload: ClusterOverview }
   | { command: "testResult"; payload: ConnectionResult }

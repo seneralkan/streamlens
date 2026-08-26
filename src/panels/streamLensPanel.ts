@@ -8,78 +8,159 @@ import type { ClusterController } from "../clusterController";
 import type { ClusterManager } from "../kafka/clusterManager";
 import type { TopicController } from "../topicController";
 import type { ConsumerGroupController } from "../consumerGroupController";
-import type { MessageConsumerController } from "../messageConsumerController";
-import type { MessageProducerController } from "../messageProducerController";
+import { MessageConsumerController } from "../messageConsumerController";
+import { MessageProducerController } from "../messageProducerController";
 import { getWebviewHtml } from "./webviewHtml";
 
+/** Shared, stateless dependencies handed to every panel. */
+export interface PanelDeps {
+  context: vscode.ExtensionContext;
+  controller: ClusterController;
+  manager: ClusterManager;
+  topics: TopicController;
+  groups: ConsumerGroupController;
+}
+
 /**
- * Single StreamLens webview panel. Acts as a host-driven router: the extension
- * navigates it between screens (welcome, cluster form, cluster overview) and
- * exchanges typed messages with the React app.
+ * Derives a stable panel identity from a route. Lightweight navigation screens
+ * share a single reusable "primary" panel, while long-lived operational
+ * screens (topic, group, consumer, producer) each get their own editor tab so
+ * they can run concurrently.
+ */
+function panelKeyFor(route: WebviewRoute): string {
+  switch (route.view) {
+    case "topicDetail":
+      return `topic:${route.clusterId}:${route.topic}`;
+    case "consumerGroupDetail":
+      return `group:${route.clusterId}:${route.groupId}`;
+    case "messageViewer":
+      return `consumer:${route.clusterId}:${route.topic}`;
+    case "producer":
+      return `producer:${route.clusterId}:${route.topic}`;
+    default:
+      return "primary";
+  }
+}
+
+/** Human-readable editor tab title for a route. */
+function panelTitleFor(route: WebviewRoute): string {
+  switch (route.view) {
+    case "topicDetail":
+      return vscode.l10n.t("Topic · {0}", route.topic);
+    case "consumerGroupDetail":
+      return vscode.l10n.t("Group · {0}", route.groupId);
+    case "messageViewer":
+      return vscode.l10n.t("Consume · {0}", route.topic);
+    case "producer":
+      return vscode.l10n.t("Produce · {0}", route.topic);
+    default:
+      return "StreamLens";
+  }
+}
+
+/**
+ * Owns the set of live StreamLens panels keyed by {@link panelKeyFor}. Opening
+ * a route reveals its existing panel or creates a new editor tab. Each panel
+ * receives its own consumer/producer controllers so concurrent consume/produce
+ * sessions never collide.
+ */
+export class PanelManager {
+  private readonly panels = new Map<string, StreamLensPanel>();
+
+  constructor(private readonly deps: PanelDeps) {}
+
+  /** Opens (or reveals) the panel that owns {@link route} and routes it there. */
+  open(route: WebviewRoute): StreamLensPanel {
+    const key = panelKeyFor(route);
+    let panel = this.panels.get(key);
+    if (!panel) {
+      panel = new StreamLensPanel(this, this.deps, key, route);
+      this.panels.set(key, panel);
+    }
+    panel.navigate(route);
+    return panel;
+  }
+
+  /** Removes a disposed panel from the registry. */
+  forget(key: string): void {
+    this.panels.delete(key);
+  }
+
+  /**
+   * Disposes every operational panel bound to a cluster. Used when a cluster is
+   * disconnected or deleted so its live consume/produce sessions are stopped.
+   * Operational keys are `"<type>:<clusterId>:<rest>"`; the shared "primary"
+   * panel has no cluster segment and is left untouched.
+   */
+  closeForCluster(clusterId: string): void {
+    for (const [key, panel] of [...this.panels.entries()]) {
+      if (key.split(":")[1] === clusterId) {
+        panel.dispose();
+      }
+    }
+  }
+
+  /** Disposes every open panel (used on extension deactivate). */
+  dispose(): void {
+    for (const panel of [...this.panels.values()]) {
+      panel.dispose();
+    }
+    this.panels.clear();
+  }
+}
+
+/**
+ * A single StreamLens webview panel (one editor tab). Acts as a host-driven
+ * router: it is navigated between screens and exchanges typed messages with the
+ * React app. Multiple panels can be live at once, managed by {@link PanelManager}.
  */
 export class StreamLensPanel {
-  private static current: StreamLensPanel | undefined;
-
   private readonly panel: vscode.WebviewPanel;
   private readonly disposables: vscode.Disposable[] = [];
   private ready = false;
-  private route: WebviewRoute = { view: "welcome" };
+  private route: WebviewRoute;
 
-  static show(
-    context: vscode.ExtensionContext,
-    controller: ClusterController,
-    manager: ClusterManager,
-    topics: TopicController,
-    groups: ConsumerGroupController,
-    consumer: MessageConsumerController,
-    producer: MessageProducerController
-  ): StreamLensPanel {
-    const column = vscode.window.activeTextEditor?.viewColumn;
-    if (StreamLensPanel.current) {
-      StreamLensPanel.current.panel.reveal(column);
-      return StreamLensPanel.current;
-    }
+  private readonly context: vscode.ExtensionContext;
+  private readonly controller: ClusterController;
+  private readonly manager: ClusterManager;
+  private readonly topics: TopicController;
+  private readonly groups: ConsumerGroupController;
+  // Per-panel sessions so concurrent consume/produce never collide.
+  private readonly consumer: MessageConsumerController;
+  private readonly producer: MessageProducerController;
 
-    const panel = vscode.window.createWebviewPanel(
+  constructor(
+    private readonly host: PanelManager,
+    deps: PanelDeps,
+    private readonly key: string,
+    initialRoute: WebviewRoute
+  ) {
+    this.context = deps.context;
+    this.controller = deps.controller;
+    this.manager = deps.manager;
+    this.topics = deps.topics;
+    this.groups = deps.groups;
+    this.consumer = new MessageConsumerController(deps.manager);
+    this.producer = new MessageProducerController(deps.manager);
+    this.route = initialRoute;
+
+    const column =
+      vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.One;
+    this.panel = vscode.window.createWebviewPanel(
       "streamlens.panel",
-      "StreamLens",
-      column ?? vscode.ViewColumn.One,
+      panelTitleFor(initialRoute),
+      column,
       {
         enableScripts: true,
         retainContextWhenHidden: true,
         localResourceRoots: [
-          vscode.Uri.joinPath(context.extensionUri, "webview-ui", "dist"),
+          vscode.Uri.joinPath(deps.context.extensionUri, "webview-ui", "dist"),
         ],
       }
     );
-
-    StreamLensPanel.current = new StreamLensPanel(
-      panel,
-      context,
-      controller,
-      manager,
-      topics,
-      groups,
-      consumer,
-      producer
-    );
-    return StreamLensPanel.current;
-  }
-
-  private constructor(
-    panel: vscode.WebviewPanel,
-    private readonly context: vscode.ExtensionContext,
-    private readonly controller: ClusterController,
-    private readonly manager: ClusterManager,
-    private readonly topics: TopicController,
-    private readonly groups: ConsumerGroupController,
-    private readonly consumer: MessageConsumerController,
-    private readonly producer: MessageProducerController
-  ) {
-    this.panel = panel;
     this.panel.webview.html = getWebviewHtml(
-      panel.webview,
-      context.extensionUri,
+      this.panel.webview,
+      deps.context.extensionUri,
       "StreamLens"
     );
 
@@ -111,6 +192,12 @@ export class StreamLensPanel {
 
   /** Navigates the panel to a screen, revealing it first. */
   navigate(route: WebviewRoute): void {
+    // A route that belongs to a different panel is delegated to the manager,
+    // which reveals or creates that panel's own editor tab.
+    if (panelKeyFor(route) !== this.key) {
+      this.host.open(route);
+      return;
+    }
     // Leaving the message viewer stops any live consume session.
     if (this.route.view === "messageViewer" && route.view !== "messageViewer") {
       void this.consumer.stop();
@@ -120,10 +207,18 @@ export class StreamLensPanel {
       void this.producer.stop();
     }
     this.route = route;
+    this.panel.title = panelTitleFor(route);
     this.panel.reveal();
     if (this.ready) {
       this.post({ command: "navigate", payload: route });
       void this.loadRouteData(route);
+    }
+  }
+
+  /** Closes this panel if it is an operational (non-primary) tab. */
+  private closeIfOperational(): void {
+    if (this.key !== "primary") {
+      this.panel.dispose();
     }
   }
 
@@ -213,7 +308,10 @@ export class StreamLensPanel {
         this.ready = true;
         const version =
           (this.context.extension.packageJSON.version as string) ?? "0.0.0";
-        this.post({ command: "init", payload: { version } });
+        this.post({
+          command: "init",
+          payload: { version, locale: vscode.env.language },
+        });
         this.post({ command: "navigate", payload: this.route });
         await this.loadRouteData(this.route);
         return;
@@ -235,7 +333,10 @@ export class StreamLensPanel {
           const connection = await this.controller.save(message.payload);
           this.post({
             command: "saveResult",
-            payload: { ok: true, message: `Kaydedildi: ${connection.name}` },
+            payload: {
+              ok: true,
+              message: vscode.l10n.t("Saved: {0}", connection.name),
+            },
           });
           this.navigate({
             view: "clusterOverview",
@@ -264,7 +365,11 @@ export class StreamLensPanel {
       }
       case "disconnectCluster": {
         await this.controller.disconnect(message.payload.clusterId);
-        await this.postOverview(message.payload.clusterId);
+        // Close any operational tabs bound to this cluster so their live
+        // consume/produce sessions are stopped, then reflect the disconnected
+        // state without reconnecting on demand.
+        this.host.closeForCluster(message.payload.clusterId);
+        this.pushOverviewSnapshot(message.payload.clusterId);
         return;
       }
       case "editCluster": {
@@ -309,11 +414,12 @@ export class StreamLensPanel {
         );
         this.post({ command: "topicActionResult", payload: result });
         if (result.ok) {
+          void vscode.commands.executeCommand("streamlens.refresh");
           this.navigate({
             view: "clusterOverview",
             clusterId: message.payload.clusterId,
           });
-          void vscode.commands.executeCommand("streamlens.refresh");
+          this.closeIfOperational();
         }
         return;
       }
@@ -376,6 +482,7 @@ export class StreamLensPanel {
             view: "clusterOverview",
             clusterId: message.payload.clusterId,
           });
+          this.closeIfOperational();
         }
         return;
       }
@@ -422,8 +529,9 @@ export class StreamLensPanel {
     }
   }
 
-  private dispose(): void {
-    StreamLensPanel.current = undefined;
+  /** Disposes this panel and stops its sessions. */
+  dispose(): void {
+    this.host.forget(this.key);
     void this.consumer.stop();
     void this.producer.stop();
     while (this.disposables.length) {

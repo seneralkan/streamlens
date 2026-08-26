@@ -119,7 +119,7 @@ export class ClusterManager {
   async describe(connection: ClusterConnection): Promise<ClusterOverview> {
     const managed = this.clusters.get(connection.id);
     if (!managed || managed.status !== "connected") {
-      throw new Error("Cluster bağlı değil.");
+      throw new Error(vscode.l10n.t("Cluster is not connected."));
     }
     const overview = await this.describeInternal(connection, managed.admin);
     managed.overview = overview;

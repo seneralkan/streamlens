@@ -27,12 +27,14 @@ import CreateTopicView from "./components/CreateTopicView";
 import ConsumerGroupDetailView from "./components/ConsumerGroupDetailView";
 import MessageViewer from "./components/MessageViewer";
 import ProducerView from "./components/ProducerView";
+import { I18nProvider, normalizeLocale, type Locale } from "./i18n";
 
 /** Hard cap on the viewer ring buffer regardless of user setting. */
 const MAX_BUFFER = 10000;
 
 export default function App() {
   const [version, setVersion] = useState("…");
+  const [locale, setLocale] = useState<Locale>("en");
   const [route, setRoute] = useState<WebviewRoute>({ view: "welcome" });
   const [overview, setOverview] = useState<ClusterOverview | undefined>();
   const [testResult, setTestResult] = useState<ConnectionResult | undefined>();
@@ -69,6 +71,7 @@ export default function App() {
       switch (message.command) {
         case "init":
           setVersion(message.payload.version);
+          setLocale(normalizeLocale(message.payload.locale));
           break;
         case "navigate":
           setRoute(message.payload);
@@ -147,68 +150,90 @@ export default function App() {
     return unsubscribe;
   }, []);
 
+  // Full-bleed operational screens own their own header + internal scroll
+  // regions; document screens scroll as a single padded page. Both live inside
+  // a bounded, full-viewport flex column so overflow containers get a real
+  // height to scroll within.
+  const isFullBleed =
+    route.view === "messageViewer" || route.view === "producer";
+
   return (
-    <div className="font-vscode text-vscode-fg p-6">
-      {route.view === "welcome" && <Welcome version={version} />}
-      {route.view === "clusterForm" && (
-        <ClusterForm
-          mode={route.mode}
-          initial={route.form}
-          testResult={testResult}
-          saveResult={saveResult}
-        />
+    <I18nProvider locale={locale}>
+      <div className="font-vscode text-vscode-fg h-screen flex flex-col overflow-hidden">
+      {isFullBleed ? (
+        <div className="flex-1 min-h-0 flex flex-col">
+          {route.view === "messageViewer" && (
+            <MessageViewer
+              clusterId={route.clusterId}
+              topic={route.topic}
+              messages={messages}
+              status={consumeStatus}
+              bufferLimit={bufferLimit}
+              onStart={(options: ConsumeOptions) =>
+                vscode.postMessage({
+                  command: "startConsume",
+                  payload: options,
+                })
+              }
+              onStop={() => vscode.postMessage({ command: "stopConsume" })}
+              onClear={() => setMessages([])}
+              onBufferLimitChange={setBufferLimit}
+            />
+          )}
+          {route.view === "producer" && (
+            <ProducerView
+              clusterId={route.clusterId}
+              topic={route.topic}
+              records={producedRecords}
+              status={produceStatus}
+              onProduce={(options: ProduceOptions) =>
+                vscode.postMessage({
+                  command: "produceMessages",
+                  payload: options,
+                })
+              }
+              onStop={() => vscode.postMessage({ command: "stopProduce" })}
+              onClear={() => setProducedRecords([])}
+            />
+          )}
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0 overflow-y-auto p-6">
+          {route.view === "welcome" && <Welcome version={version} />}
+          {route.view === "clusterForm" && (
+            <ClusterForm
+              mode={route.mode}
+              initial={route.form}
+              testResult={testResult}
+              saveResult={saveResult}
+            />
+          )}
+          {route.view === "clusterOverview" && (
+            <ClusterOverviewView overview={overview} />
+          )}
+          {route.view === "topicDetail" && (
+            <TopicDetailView
+              clusterId={route.clusterId}
+              topic={route.topic}
+              detail={topicDetail}
+              result={topicResult}
+            />
+          )}
+          {route.view === "createTopic" && (
+            <CreateTopicView clusterId={route.clusterId} result={topicResult} />
+          )}
+          {route.view === "consumerGroupDetail" && (
+            <ConsumerGroupDetailView
+              clusterId={route.clusterId}
+              groupId={route.groupId}
+              detail={groupDetail}
+              preview={offsetPreview}
+              result={groupResult}
+            />
+          )}
+        </div>
       )}
-      {route.view === "clusterOverview" && (
-        <ClusterOverviewView overview={overview} />
-      )}
-      {route.view === "topicDetail" && (
-        <TopicDetailView
-          clusterId={route.clusterId}
-          topic={route.topic}
-          detail={topicDetail}
-          result={topicResult}
-        />
-      )}
-      {route.view === "createTopic" && (
-        <CreateTopicView clusterId={route.clusterId} result={topicResult} />
-      )}
-      {route.view === "consumerGroupDetail" && (
-        <ConsumerGroupDetailView
-          clusterId={route.clusterId}
-          groupId={route.groupId}
-          detail={groupDetail}
-          preview={offsetPreview}
-          result={groupResult}
-        />
-      )}
-      {route.view === "messageViewer" && (
-        <MessageViewer
-          clusterId={route.clusterId}
-          topic={route.topic}
-          messages={messages}
-          status={consumeStatus}
-          bufferLimit={bufferLimit}
-          onStart={(options: ConsumeOptions) =>
-            vscode.postMessage({ command: "startConsume", payload: options })
-          }
-          onStop={() => vscode.postMessage({ command: "stopConsume" })}
-          onClear={() => setMessages([])}
-          onBufferLimitChange={setBufferLimit}
-        />
-      )}
-      {route.view === "producer" && (
-        <ProducerView
-          clusterId={route.clusterId}
-          topic={route.topic}
-          records={producedRecords}
-          status={produceStatus}
-          onProduce={(options: ProduceOptions) =>
-            vscode.postMessage({ command: "produceMessages", payload: options })
-          }
-          onStop={() => vscode.postMessage({ command: "stopProduce" })}
-          onClear={() => setProducedRecords([])}
-        />
-      )}
-    </div>
+      </div>
+    </I18nProvider>
   );
 }

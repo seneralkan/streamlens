@@ -27,7 +27,9 @@ export class TopicController {
   private requireAdmin(clusterId: string): Admin {
     const admin = this.manager.getAdmin(clusterId);
     if (!admin) {
-      throw new Error("Cluster bağlı değil. Önce bağlanın.");
+      throw new Error(
+        vscode.l10n.t("Cluster is not connected. Connect first.")
+      );
     }
     return admin;
   }
@@ -61,7 +63,7 @@ export class TopicController {
       }
       return {
         ok: true,
-        message: `Topic oluşturuldu: ${req.name}`,
+        message: vscode.l10n.t("Topic created: {0}", req.name),
         topic: req.name,
       };
     } catch (err) {
@@ -73,7 +75,7 @@ export class TopicController {
     try {
       const admin = this.requireAdmin(clusterId);
       await deleteTopic(admin, topic);
-      return { ok: true, message: `Topic silindi: ${topic}` };
+      return { ok: true, message: vscode.l10n.t("Topic deleted: {0}", topic) };
     } catch (err) {
       return { ok: false, message: toMessage(err) };
     }
@@ -89,7 +91,7 @@ export class TopicController {
       await updateTopicConfigs(admin, topic, changes);
       return {
         ok: true,
-        message: `${changes.length} config güncellendi.`,
+        message: vscode.l10n.t("{0} configs updated.", changes.length),
         topic,
       };
     } catch (err) {

@@ -1,4 +1,5 @@
 import * as protobuf from "protobufjs";
+import { l10n } from "vscode";
 import type { DecodedField } from "../../shared/message";
 import type { DecodeContext, Deserializer } from "./deserializers";
 import { toMessage } from "./deserializers";
@@ -28,14 +29,14 @@ export const protobufDeserializer: Deserializer = {
       return {
         text: buffer.toString("hex"),
         format: "hex",
-        error: "Protobuf .proto şeması gerekli.",
+        error: l10n.t("Protobuf .proto schema is required."),
       };
     }
     if (!ctx.protoType || ctx.protoType.trim() === "") {
       return {
         text: buffer.toString("hex"),
         format: "hex",
-        error: "Protobuf mesaj tipi gerekli (örn. paket.Mesaj).",
+        error: l10n.t("Protobuf message type is required (e.g. package.Message)."),
       };
     }
     try {

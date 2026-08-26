@@ -1,0 +1,20 @@
+{
+  "view.clusters.name": "Cluster'lar",
+  "view.clusters.contextualTitle": "StreamLens Cluster'lar",
+  "viewsWelcome.clusters.contents": "Henüz bağlı bir Kafka cluster'ı yok.\n[Cluster Ekle](command:streamlens.addCluster)\n\nStreamLens ile cluster'larınızı, topic'lerinizi ve consumer group'larınızı yönetin.",
+  "cmd.showPanel.title": "StreamLens: Paneli Aç",
+  "cmd.addCluster.title": "Cluster Ekle",
+  "cmd.refresh.title": "Yenile",
+  "cmd.connectCluster.title": "Bağlan",
+  "cmd.disconnectCluster.title": "Bağlantıyı Kes",
+  "cmd.editCluster.title": "Düzenle",
+  "cmd.deleteCluster.title": "Sil",
+  "cmd.showClusterOverview.title": "Genel Bakış",
+  "cmd.createTopic.title": "Topic Oluştur",
+  "cmd.deleteTopic.title": "Topic'i Sil",
+  "cmd.openTopicDetail.title": "Topic Detayı",
+  "cmd.consumeMessages.title": "Consumer Oluştur",
+  "cmd.produceMessages.title": "Producer Oluştur",
+  "cmd.openGroupDetail.title": "Consumer Group Detayı",
+  "cmd.deleteConsumerGroup.title": "Consumer Group'u Sil"
+}

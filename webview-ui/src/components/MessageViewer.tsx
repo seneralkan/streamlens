@@ -7,7 +7,17 @@ import type {
   DeserializerId,
 } from "../../../shared/message";
 import { DESERIALIZER_LABELS } from "../../../shared/message";
-import { Button, Select, TextInput } from "./ui";
+import { useT } from "../i18n";
+import {
+  Button,
+  FieldBlock,
+  MetaChip,
+  ResizeHandle,
+  Section,
+  Select,
+  TextInput,
+  useResizableWidth,
+} from "./ui";
 
 type PositionType = ConsumePosition["type"];
 
@@ -66,6 +76,7 @@ export default function MessageViewer({
   onClear: () => void;
   onBufferLimitChange: (limit: number) => void;
 }) {
+  const t = useT();
   const [keyDeserializer, setKeyDeserializer] =
     useState<DeserializerId>("string");
   const [valueDeserializer, setValueDeserializer] =
@@ -80,11 +91,10 @@ export default function MessageViewer({
   const [valueProtoType, setValueProtoType] = useState("");
   const [keyProtoType, setKeyProtoType] = useState("");
 
-  const [showOther, setShowOther] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [maxWait, setMaxWait] = useState("500");
   const [maxBytes, setMaxBytes] = useState("10485760");
   const [maxPartitionBytes, setMaxPartitionBytes] = useState("1048576");
+  const { width: sidebarWidth, separatorProps } = useResizableWidth(300);
 
   const [filters, setFilters] = useState<ColumnFilters>(EMPTY_FILTERS);
   const [selected, setSelected] = useState<ConsumedMessage | undefined>();
@@ -165,7 +175,7 @@ export default function MessageViewer({
   const rate = elapsedMs > 0 ? (received / (elapsedMs / 1000)).toFixed(1) : "0";
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3rem)] -m-6">
+    <div className="flex flex-col h-full min-h-0">
       <header className="flex items-center justify-between px-4 py-2.5 border-b border-vscode-border">
         <div className="flex items-center gap-3 min-w-0">
           <h1 className="text-sm font-semibold m-0 font-mono truncate">
@@ -176,9 +186,9 @@ export default function MessageViewer({
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={onClear}
-            title="Temizle"
+            title={t("common.clear")}
             className="text-vscode-desc hover:text-vscode-fg p-1 rounded"
-            aria-label="Temizle"
+            aria-label={t("common.clear")}
           >
             🗑
           </button>
@@ -186,133 +196,136 @@ export default function MessageViewer({
       </header>
 
       <div className="flex flex-1 min-h-0">
-        {/* Configuration panel */}
-        <aside className="w-[300px] shrink-0 border-r border-vscode-border overflow-y-auto p-4 flex flex-col gap-5">
-          <SectionTitle>Configuration</SectionTitle>
+        {/* Configuration panel (resizable width) */}
+        <aside
+          style={{ width: sidebarWidth }}
+          className="shrink-0 border-r border-vscode-border flex flex-col min-h-0"
+        >
+          <div className="px-3 py-2.5 border-b border-vscode-border-subtle shrink-0">
+            <SectionTitle>{t("common.configuration")}</SectionTitle>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-3">
+            <Section dense title={t("common.key")}>
+              <div className="flex flex-col gap-2">
+                <LabeledSelect
+                  label={t("common.type")}
+                  value={keyDeserializer}
+                  onChange={(v) => setKeyDeserializer(v as DeserializerId)}
+                  disabled={running}
+                  options={DESERIALIZER_IDS.map((id) => ({
+                    value: id,
+                    label: DESERIALIZER_LABELS[id],
+                  }))}
+                />
+                {schemaNeeded(keyDeserializer) && (
+                  <SchemaInputs
+                    kind={keyDeserializer}
+                    schema={keySchema}
+                    onSchema={setKeySchema}
+                    protoType={keyProtoType}
+                    onProtoType={setKeyProtoType}
+                    disabled={running}
+                  />
+                )}
+              </div>
+            </Section>
 
-          <ConfigGroup label="Key">
-            <LabeledSelect
-              label="Type"
-              value={keyDeserializer}
-              onChange={(v) => setKeyDeserializer(v as DeserializerId)}
-              disabled={running}
-              options={DESERIALIZER_IDS.map((id) => ({
-                value: id,
-                label: DESERIALIZER_LABELS[id],
-              }))}
-            />
-            {schemaNeeded(keyDeserializer) && (
-              <SchemaInputs
-                kind={keyDeserializer}
-                schema={keySchema}
-                onSchema={setKeySchema}
-                protoType={keyProtoType}
-                onProtoType={setKeyProtoType}
-                disabled={running}
-              />
-            )}
-          </ConfigGroup>
+            <Section dense title={t("common.value")}>
+              <div className="flex flex-col gap-2">
+                <LabeledSelect
+                  label={t("common.type")}
+                  value={valueDeserializer}
+                  onChange={(v) => setValueDeserializer(v as DeserializerId)}
+                  disabled={running}
+                  options={DESERIALIZER_IDS.map((id) => ({
+                    value: id,
+                    label: DESERIALIZER_LABELS[id],
+                  }))}
+                />
+                {schemaNeeded(valueDeserializer) && (
+                  <SchemaInputs
+                    kind={valueDeserializer}
+                    schema={valueSchema}
+                    onSchema={setValueSchema}
+                    protoType={valueProtoType}
+                    onProtoType={setValueProtoType}
+                    disabled={running}
+                  />
+                )}
+              </div>
+            </Section>
 
-          <ConfigGroup label="Value">
-            <LabeledSelect
-              label="Type"
-              value={valueDeserializer}
-              onChange={(v) => setValueDeserializer(v as DeserializerId)}
-              disabled={running}
-              options={DESERIALIZER_IDS.map((id) => ({
-                value: id,
-                label: DESERIALIZER_LABELS[id],
-              }))}
-            />
-            {schemaNeeded(valueDeserializer) && (
-              <SchemaInputs
-                kind={valueDeserializer}
-                schema={valueSchema}
-                onSchema={setValueSchema}
-                protoType={valueProtoType}
-                onProtoType={setValueProtoType}
-                disabled={running}
-              />
-            )}
-          </ConfigGroup>
-
-          <ConfigGroup label="Range and Filters">
-            <LabeledSelect
-              label="Start from"
-              value={positionType}
-              onChange={(v) => setPositionType(v as PositionType)}
-              disabled={running}
-              options={[
-                { value: "latest", label: "Latest" },
-                { value: "earliest", label: "Earliest" },
-                { value: "offset", label: "Offset" },
-                { value: "timestamp", label: "Timestamp" },
-              ]}
-            />
-            {positionType === "offset" && (
-              <LabeledInput
-                label="Offset"
-                type="number"
-                value={offsetValue}
-                onChange={setOffsetValue}
-                disabled={running}
-              />
-            )}
-            {positionType === "timestamp" && (
-              <LabeledInput
-                label="Zaman"
-                type="datetime-local"
-                value={timestampValue}
-                onChange={setTimestampValue}
-                disabled={running}
-              />
-            )}
-            <LabeledInput
-              label="Limit"
-              type="number"
-              value={limit}
-              onChange={setLimit}
-              disabled={running}
-              placeholder="None"
-            />
-          </ConfigGroup>
-
-          <div className="flex flex-col gap-2">
-            <button
-              onClick={() => setShowOther((v) => !v)}
-              className="flex items-center gap-1 text-xs font-semibold text-vscode-fg"
-            >
-              <span>{showOther ? "▾" : "▸"}</span> Other
-            </button>
-            {showOther && (
-              <div className="flex flex-col gap-3 pl-1">
+            <Section dense title={t("consumer.rangeAndFilters")}>
+              <div className="flex flex-col gap-2">
+                <LabeledSelect
+                  label={t("consumer.startFrom")}
+                  value={positionType}
+                  onChange={(v) => setPositionType(v as PositionType)}
+                  disabled={running}
+                  options={[
+                    { value: "latest", label: t("consumer.position.latest") },
+                    {
+                      value: "earliest",
+                      label: t("consumer.position.earliest"),
+                    },
+                    { value: "offset", label: t("common.offset") },
+                    { value: "timestamp", label: t("common.timestamp") },
+                  ]}
+                />
+                {positionType === "offset" && (
+                  <LabeledInput
+                    label={t("common.offset")}
+                    type="number"
+                    value={offsetValue}
+                    onChange={setOffsetValue}
+                    disabled={running}
+                  />
+                )}
+                {positionType === "timestamp" && (
+                  <LabeledInput
+                    label={t("consumer.time")}
+                    type="datetime-local"
+                    value={timestampValue}
+                    onChange={setTimestampValue}
+                    disabled={running}
+                  />
+                )}
                 <LabeledInput
-                  label="Partitions"
+                  label={t("consumer.limit")}
+                  type="number"
+                  value={limit}
+                  onChange={setLimit}
+                  disabled={running}
+                  placeholder={t("common.none")}
+                />
+              </div>
+            </Section>
+
+            <Section dense defaultOpen={false} title={t("consumer.other")}>
+              <div className="flex flex-col gap-3">
+                <LabeledInput
+                  label={t("consumer.partitions")}
                   type="number"
                   value={partition}
                   onChange={setPartition}
                   disabled={running}
-                  placeholder="tümü"
+                  placeholder={t("common.all")}
                 />
                 <LabeledInput
-                  label="Buffer (max mesaj)"
+                  label={t("consumer.bufferMaxMessages")}
                   type="number"
                   value={String(bufferLimit)}
                   onChange={(v) => onBufferLimitChange(Math.max(1, Number(v)))}
                 />
               </div>
-            )}
-          </div>
+            </Section>
 
-          <div className="flex flex-col gap-2">
-            <button
-              onClick={() => setShowAdvanced((v) => !v)}
-              className="flex items-center gap-1 text-xs font-semibold text-vscode-accent"
+            <Section
+              dense
+              defaultOpen={false}
+              title={t("consumer.advancedSettings")}
             >
-              <span>{showAdvanced ? "▾" : "▸"}</span> Advanced Settings
-            </button>
-            {showAdvanced && (
-              <div className="flex flex-col gap-3 pl-1">
+              <div className="flex flex-col gap-3">
                 <LabeledInput
                   label="fetch.max.wait.ms"
                   type="number"
@@ -335,39 +348,42 @@ export default function MessageViewer({
                   disabled={running}
                 />
               </div>
-            )}
+            </Section>
           </div>
 
-          <div className="mt-auto pt-2">
+          <div className="p-3 border-t border-vscode-border-subtle shrink-0">
             {running ? (
               <Button variant="secondary" onClick={onStop}>
-                ◼ Durdur
+                ◼ {t("common.stop")}
               </Button>
             ) : (
-              <Button onClick={start}>▶ Start Consuming</Button>
+              <Button onClick={start}>▶ {t("consumer.startConsuming")}</Button>
             )}
           </div>
         </aside>
+        <ResizeHandle {...separatorProps} />
 
         {/* Data panel */}
-        <main className="flex-1 min-w-0 flex flex-col">
+        <main className="flex-1 min-w-0 min-h-0 flex flex-col">
           <div className="px-4 py-2.5 border-b border-vscode-border flex items-center justify-between">
-            <SectionTitle>Data</SectionTitle>
+            <SectionTitle>{t("common.data")}</SectionTitle>
             <span className="text-[11px] text-vscode-desc">
-              {filtered.length.toLocaleString()} /{" "}
-              {messages.length.toLocaleString()} satır
+              {t("consumer.filteredRows", {
+                filtered: filtered.length.toLocaleString(),
+                total: messages.length.toLocaleString(),
+              })}
             </span>
           </div>
 
           {/* Column headers + per-column filters */}
           <div className="text-xs border-b border-vscode-border">
             <div className="grid grid-cols-[1.5fr_1.3fr_1.3fr_2.5fr_70px_90px] gap-2 px-3 py-1.5 text-vscode-desc font-medium">
-              <span>Topic</span>
-              <span>Timestamp</span>
-              <span>Key</span>
-              <span>Value</span>
-              <span>Partition</span>
-              <span>Offset</span>
+              <span>{t("common.topic")}</span>
+              <span>{t("common.timestamp")}</span>
+              <span>{t("common.key")}</span>
+              <span>{t("common.value")}</span>
+              <span>{t("common.partition")}</span>
+              <span>{t("common.offset")}</span>
             </div>
             <div className="grid grid-cols-[1.5fr_1.3fr_1.3fr_2.5fr_70px_90px] gap-2 px-3 pb-1.5">
               <ColFilter
@@ -401,12 +417,11 @@ export default function MessageViewer({
               setScrollTop(e.currentTarget.scrollTop);
               setViewportH(e.currentTarget.clientHeight);
             }}
-            className="flex-1 overflow-y-auto"
+            className="flex-1 min-h-0 overflow-y-auto"
           >
             {total === 0 ? (
               <div className="text-vscode-desc text-sm p-8 text-center">
-                Nothing to show. Soldan ayarları yapıp "Start Consuming" ile
-                başlayın.
+                {t("consumer.empty")}
               </div>
             ) : (
               <div style={{ height: total * ROW_HEIGHT, position: "relative" }}>
@@ -457,10 +472,20 @@ export default function MessageViewer({
 
           {/* Stats bar */}
           <div className="px-4 py-1.5 border-t border-vscode-border text-[11px] text-vscode-desc flex items-center gap-4 font-mono">
-            <span>records: {received.toLocaleString()}</span>
-            <span>records size: {formatBytes(totalBytes)}</span>
-            <span>records/s: {rate}</span>
-            <span>elapsed: {formatElapsed(elapsedMs)}</span>
+            <span>
+              {t("consumer.stats.records", {
+                count: received.toLocaleString(),
+              })}
+            </span>
+            <span>
+              {t("consumer.stats.recordsSize", {
+                size: formatBytes(totalBytes),
+              })}
+            </span>
+            <span>{t("consumer.stats.recordsPerSecond", { rate })}</span>
+            <span>
+              {t("common.elapsed", { elapsed: formatElapsed(elapsedMs) })}
+            </span>
             {status?.error && (
               <span style={{ color: "var(--vscode-errorForeground)" }}>
                 {status.error}
@@ -479,21 +504,6 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ConfigGroup({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-xs font-semibold text-vscode-fg">{label}</span>
-      <div className="flex flex-col gap-2 pl-1">{children}</div>
-    </div>
-  );
-}
-
 function LabeledSelect({
   label,
   value,
@@ -508,7 +518,7 @@ function LabeledSelect({
   disabled?: boolean;
 }) {
   return (
-    <label className="grid grid-cols-[70px_1fr] items-center gap-2">
+    <label className="flex flex-col gap-1">
       <span className="text-xs text-vscode-desc">{label}</span>
       <Select
         value={value}
@@ -541,8 +551,8 @@ function LabeledInput({
   placeholder?: string;
 }) {
   return (
-    <label className="grid grid-cols-[70px_1fr] items-center gap-2">
-      <span className="text-xs text-vscode-desc">{label}</span>
+    <label className="flex flex-col gap-1">
+      <span className="text-xs text-vscode-desc break-all">{label}</span>
       <TextInput
         type={type}
         value={value}
@@ -569,6 +579,8 @@ function SchemaInputs({
   onProtoType: (v: string) => void;
   disabled: boolean;
 }) {
+  const t = useT();
+
   return (
     <div className="flex flex-col gap-2">
       <textarea
@@ -577,8 +589,8 @@ function SchemaInputs({
         disabled={disabled}
         placeholder={
           kind === "avro"
-            ? '{"type":"record","name":"...","fields":[...]}'
-            : 'syntax = "proto3"; message M { ... }'
+            ? t("consumer.avroSchemaPlaceholder")
+            : t("consumer.protobufSchemaPlaceholder")
         }
         className="bg-vscode-input-bg text-vscode-input-fg border border-vscode-input-border rounded px-2 py-1 text-xs font-mono resize-y min-h-[70px] outline-none focus:border-vscode-accent"
       />
@@ -587,7 +599,7 @@ function SchemaInputs({
           value={protoType}
           onChange={(e) => onProtoType(e.target.value)}
           disabled={disabled}
-          placeholder="Mesaj tipi (örn. paket.Mesaj)"
+          placeholder={t("consumer.protoTypePlaceholder")}
           className="font-mono"
         />
       )}
@@ -619,44 +631,62 @@ function MessageDetail({
   message: ConsumedMessage;
   onClose: () => void;
 }) {
+  const t = useT();
+
   return (
-    <div className="border-t border-vscode-border bg-vscode-input-bg/20 max-h-[40%] overflow-auto">
-      <div className="flex items-center justify-between px-4 py-1.5 border-b border-vscode-border">
-        <div className="flex items-center gap-4 text-[11px] text-vscode-desc font-mono">
-          <span>partition {message.partition}</span>
-          <span>offset {message.offset}</span>
-          <span>{new Date(Number(message.timestamp)).toLocaleString()}</span>
-          <span>{message.size} B</span>
+    <div className="border-t border-vscode-border-strong bg-vscode-surface-raised max-h-[45%] overflow-auto flex flex-col">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-vscode-border-subtle bg-vscode-surface-raised sticky top-0 z-10">
+        <div className="flex items-center gap-2 flex-wrap">
+          <MetaChip
+            label={t("common.partition")}
+            value={message.partition}
+          />
+          <MetaChip label={t("common.offset")} value={message.offset} />
+          <MetaChip
+            label="ts"
+            value={new Date(Number(message.timestamp)).toLocaleString()}
+          />
+          <MetaChip label="size" value={`${message.size} B`} />
         </div>
         <button
           onClick={onClose}
-          className="text-vscode-desc hover:text-vscode-fg"
-          aria-label="Kapat"
+          className="text-vscode-desc hover:text-vscode-fg w-6 h-6 flex items-center justify-center rounded hover:bg-vscode-surface-hover"
+          aria-label={t("common.close")}
         >
           ✕
         </button>
       </div>
       <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <DetailBlock
-          title={`Key (${message.key.format})`}
+        <FieldBlock
+          title={t("common.key")}
+          format={message.key.format}
           text={message.key.text}
           error={message.key.error}
         />
-        <DetailBlock
-          title={`Value (${message.value.format})`}
+        <FieldBlock
+          title={t("common.value")}
+          format={message.value.format}
           text={message.value.text}
           error={message.value.error}
         />
         {message.headers.length > 0 && (
-          <div className="flex flex-col gap-1 lg:col-span-2">
-            <span className="text-xs font-semibold text-vscode-desc uppercase tracking-wide">
-              Headers
+          <div className="flex flex-col gap-1.5 lg:col-span-2">
+            <span className="text-xs font-semibold text-vscode-heading-fg">
+              {t("producer.headers")}
             </span>
-            {message.headers.map((h, i) => (
-              <div key={i} className="text-xs font-mono break-all">
-                <span className="text-vscode-accent">{h.key}</span>: {h.value}
-              </div>
-            ))}
+            <div className="flex flex-col divide-y divide-vscode-border-subtle rounded-md border border-vscode-border-subtle bg-vscode-surface overflow-hidden">
+              {message.headers.map((h, i) => (
+                <div
+                  key={i}
+                  className="grid grid-cols-[minmax(110px,1fr)_2fr] gap-2 px-3 py-1.5 text-xs font-mono break-all"
+                >
+                  <span className="text-vscode-fg font-semibold">
+                    {h.key || "—"}
+                  </span>
+                  <span className="text-vscode-desc">{h.value}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -664,36 +694,8 @@ function MessageDetail({
   );
 }
 
-function DetailBlock({
-  title,
-  text,
-  error,
-}: {
-  title: string;
-  text: string | null;
-  error?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1 min-w-0">
-      <span className="text-xs font-semibold text-vscode-desc uppercase tracking-wide">
-        {title}
-      </span>
-      {error && (
-        <span
-          className="text-[11px]"
-          style={{ color: "var(--vscode-errorForeground)" }}
-        >
-          {error}
-        </span>
-      )}
-      <pre className="text-xs font-mono bg-vscode-input-bg/40 border border-vscode-border rounded p-2 m-0 whitespace-pre-wrap break-all">
-        {text === null ? "null" : text}
-      </pre>
-    </div>
-  );
-}
-
 function StatusPill({ status }: { status?: ConsumeStatus }) {
+  const t = useT();
   const state = status?.state ?? "idle";
   const color =
     state === "running"
@@ -705,14 +707,14 @@ function StatusPill({ status }: { status?: ConsumeStatus }) {
       : "var(--vscode-descriptionForeground)";
   const label =
     state === "running"
-      ? "Canlı"
+      ? t("consumer.status.running")
       : state === "starting"
-      ? "Başlıyor"
+      ? t("consumer.status.starting")
       : state === "stopped"
-      ? "Durduruldu"
+      ? t("status.stopped")
       : state === "error"
-      ? "Hata"
-      : "Hazır";
+      ? t("status.error")
+      : t("status.ready");
   return (
     <span
       className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full border"

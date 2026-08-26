@@ -4,7 +4,7 @@
 > UI/UX. Goal: manage Kafka clusters directly from VS Code without setting up a Docker
 > image or needing JetBrains IDEs.
 
-## Vizyon
+## Vision
 An experience as comprehensive as JetBrains' Kafka plugin and as rich as web-based
 Kafka UIs, but natively integrated into VS Code. Rich detail screens live in webviews,
 while quick navigation is provided by the native TreeView.
@@ -17,9 +17,9 @@ while quick navigation is provided by the native TreeView.
 | Navigation | **Hybrid** — Activity Bar + TreeView + React webview panels | Native VS Code feel + rich detail screens |
 | Security | CSP + per-load nonce, `SecretStorage` | Credentials are never written to state/logs |
 | Messaging | Typed `{command, payload}` contract (`shared/`) | Host ↔ webview type safety |
-| Build | Vite, frozen asset isimleri (`assets/index.js`/`.css`) | Predictable URI mapping |
+| Build | Vite, frozen asset names (`assets/index.js`/`.css`) | Predictable URI mapping |
 
-## Mimari
+## Architecture
 ```text
 streamlens/
 ├── src/                     # Extension host (Node.js / VS Code API)
@@ -27,11 +27,11 @@ streamlens/
 │   ├── kafka/               # KafkaJS service layer (admin, consumer, producer)
 │   ├── connections/         # Cluster config store + SecretStorage
 │   ├── serialization/       # String/JSON/binary/Avro/Protobuf ser-deser
-│   ├── schema-registry/     # Confluent Schema Registry istemcisi
-│   ├── views/               # TreeDataProvider'lar (clusters, topics, groups)
+│   ├── schema-registry/     # Confluent Schema Registry client
+│   ├── views/               # TreeDataProviders (clusters, topics, groups)
 │   ├── panels/              # Webview panel controllers + CSP/nonce host
 │   └── messaging/           # Typed message contracts (host side)
-├── shared/                  # Host & webview ortak tipler
+├── shared/                  # Shared host & webview types
 ├── webview-ui/              # React + Tailwind frontend (Vite)
 ├── package.json             # Extension manifest (contributes/commands/views)
 └── LICENSE · README · CONTRIBUTING · CODE_OF_CONDUCT
@@ -46,6 +46,7 @@ streamlens/
 | [3](phase-3-consumer-groups.md) | Consumer Groups | 1 |
 | [4](phase-4-serialization-consumer.md) | Serialization & Message Consumer | 2 |
 | [5](phase-5-message-producer.md) | Message Producer | 4 |
+| [5.5](phase-5.5-ui-hardening.md) | UI/UX Hardening (scroll, multi-panel, logo, i18n, semantic tokens) | 1–5 |
 | [6](phase-6-schema-registry.md) | Schema Registry | 4 |
 | [7](phase-7-acl-metadata.md) | ACL Viewer & KRaft/ZooKeeper Metadata | 1 |
 | [8](phase-8-polish-release.md) | Polish, UX & Release | 3,5,6,7 |
