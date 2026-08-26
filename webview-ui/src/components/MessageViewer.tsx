@@ -7,6 +7,9 @@ import type {
   DeserializerId,
 } from "../../../shared/message";
 import { DESERIALIZER_LABELS } from "../../../shared/message";
+import type { TopicSchemas } from "../../../shared/schema";
+import { SCHEMA_TYPE_LABEL } from "../../../shared/schema";
+import { vscode } from "../vscode";
 import { useT } from "../i18n";
 import {
   Button,
@@ -16,6 +19,7 @@ import {
   Section,
   Select,
   TextInput,
+  TypeBadge,
   useResizableWidth,
 } from "./ui";
 
@@ -29,6 +33,7 @@ const DESERIALIZER_IDS: DeserializerId[] = [
   "base64",
   "avro",
   "protobuf",
+  "schema-registry",
 ];
 
 const ROW_HEIGHT = 34;
@@ -61,6 +66,7 @@ export default function MessageViewer({
   messages,
   status,
   bufferLimit,
+  schema,
   onStart,
   onStop,
   onClear,
@@ -71,6 +77,7 @@ export default function MessageViewer({
   messages: ConsumedMessage[];
   status?: ConsumeStatus;
   bufferLimit: number;
+  schema?: TopicSchemas;
   onStart: (options: ConsumeOptions) => void;
   onStop: () => void;
   onClear: () => void;
@@ -107,6 +114,35 @@ export default function MessageViewer({
   const [startedAt, setStartedAt] = useState<number | undefined>();
   const [now, setNow] = useState(Date.now());
   const running = status?.state === "running" || status?.state === "starting";
+
+  // Fetch the topic's registry schema once so the UI can show it and default
+  // to registry-aware decoding.
+  useEffect(() => {
+    vscode.postMessage({
+      command: "requestTopicSchema",
+      payload: { clusterId, topic },
+    });
+  }, [clusterId, topic]);
+
+  // When the topic has a registry schema, default to "schema-registry" decoding
+  // (before any consume) so framed Avro/JSON parses instead of erroring. Key and
+  // value are tracked independently so a schema added later is picked up on the
+  // next schema refresh.
+  const valueAutoRef = useRef(false);
+  const keyAutoRef = useRef(false);
+  useEffect(() => {
+    if (!schema?.registryConfigured) {
+      return;
+    }
+    if (schema.value && !valueAutoRef.current) {
+      valueAutoRef.current = true;
+      setValueDeserializer("schema-registry");
+    }
+    if (schema.key && !keyAutoRef.current) {
+      keyAutoRef.current = true;
+      setKeyDeserializer("schema-registry");
+    }
+  }, [schema]);
 
   useEffect(() => {
     if (status?.state === "starting" || status?.state === "running") {
@@ -185,6 +221,19 @@ export default function MessageViewer({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
+            onClick={() =>
+              vscode.postMessage({
+                command: "requestTopicSchema",
+                payload: { clusterId, topic },
+              })
+            }
+            title={t("producer.refreshSchema")}
+            className="text-vscode-desc hover:text-vscode-fg p-1 rounded"
+            aria-label={t("producer.refreshSchema")}
+          >
+            ↻
+          </button>
+          <button
             onClick={onClear}
             title={t("common.clear")}
             className="text-vscode-desc hover:text-vscode-fg p-1 rounded"
@@ -205,6 +254,9 @@ export default function MessageViewer({
             <SectionTitle>{t("common.configuration")}</SectionTitle>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-3">
+            {schema?.registryConfigured && (schema.key || schema.value) && (
+              <SchemaHint schema={schema} />
+            )}
             <Section dense title={t("common.key")}>
               <div className="flex flex-col gap-2">
                 <LabeledSelect
@@ -501,6 +553,42 @@ export default function MessageViewer({
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="text-sm font-semibold m-0 text-vscode-fg">{children}</h2>
+  );
+}
+
+/** Compact banner showing the topic's registry schema (key/value type + subject). */
+function SchemaHint({ schema }: { schema: TopicSchemas }) {
+  const t = useT();
+  const rows: { label: string; type: string; subject: string }[] = [];
+  if (schema.key) {
+    rows.push({
+      label: t("topic.schemaKey"),
+      type: SCHEMA_TYPE_LABEL[schema.key.schemaType],
+      subject: schema.key.subject,
+    });
+  }
+  if (schema.value) {
+    rows.push({
+      label: t("topic.schemaValue"),
+      type: SCHEMA_TYPE_LABEL[schema.value.schemaType],
+      subject: schema.value.subject,
+    });
+  }
+  return (
+    <div className="rounded-lg border border-vscode-border-strong bg-vscode-surface-raised p-3 flex flex-col gap-1.5">
+      <span className="text-[11px] uppercase tracking-wide text-vscode-desc font-medium">
+        {t("topic.schema")}
+      </span>
+      {rows.map((r, i) => (
+        <div key={i} className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-vscode-fg w-10">{r.label}</span>
+          <TypeBadge>{r.type}</TypeBadge>
+          <span className="text-[11px] text-vscode-desc font-mono break-all">
+            {r.subject}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 

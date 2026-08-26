@@ -1,6 +1,7 @@
 import type { ClusterManager } from "./kafka/clusterManager";
 import { l10n } from "vscode";
 import type { ProduceOptions } from "../shared/message";
+import type { SchemaRegistryController } from "./schemaRegistryController";
 import {
   MessageProducerSession,
   type ProducerSessionCallbacks,
@@ -13,7 +14,10 @@ import {
 export class MessageProducerController {
   private session: MessageProducerSession | undefined;
 
-  constructor(private readonly manager: ClusterManager) {}
+  constructor(
+    private readonly manager: ClusterManager,
+    private readonly schemas?: SchemaRegistryController
+  ) {}
 
   /** Starts a produce action, replacing any existing session. */
   async produce(
@@ -27,7 +31,24 @@ export class MessageProducerController {
       throw new Error(l10n.t("Cluster is not connected. Connect first."));
     }
 
-    const session = new MessageProducerSession(kafka, options, callbacks);
+    const resolver = this.schemas
+      ? async (subject: string) => {
+          const info = await this.schemas!.schemaForSubject(
+            options.clusterId,
+            subject
+          );
+          return info
+            ? { id: info.id, schema: info.schema, schemaType: info.schemaType }
+            : undefined;
+        }
+      : undefined;
+
+    const session = new MessageProducerSession(
+      kafka,
+      options,
+      callbacks,
+      resolver
+    );
     this.session = session;
     try {
       await session.start();

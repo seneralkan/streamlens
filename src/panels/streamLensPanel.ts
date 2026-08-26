@@ -8,6 +8,7 @@ import type { ClusterController } from "../clusterController";
 import type { ClusterManager } from "../kafka/clusterManager";
 import type { TopicController } from "../topicController";
 import type { ConsumerGroupController } from "../consumerGroupController";
+import type { SchemaRegistryController } from "../schemaRegistryController";
 import { MessageConsumerController } from "../messageConsumerController";
 import { MessageProducerController } from "../messageProducerController";
 import { getWebviewHtml } from "./webviewHtml";
@@ -19,6 +20,7 @@ export interface PanelDeps {
   manager: ClusterManager;
   topics: TopicController;
   groups: ConsumerGroupController;
+  schemas: SchemaRegistryController;
 }
 
 /**
@@ -53,6 +55,8 @@ function panelTitleFor(route: WebviewRoute): string {
       return vscode.l10n.t("Consume · {0}", route.topic);
     case "producer":
       return vscode.l10n.t("Produce · {0}", route.topic);
+    case "schemaRegistry":
+      return vscode.l10n.t("Schema Registry");
     default:
       return "StreamLens";
   }
@@ -84,6 +88,18 @@ export class PanelManager {
   /** Removes a disposed panel from the registry. */
   forget(key: string): void {
     this.panels.delete(key);
+  }
+
+  /**
+   * Re-fetches data for every open document panel (cluster overview, topic
+   * detail, consumer group detail, schema registry) and posts fresh payloads.
+   * Live operational panels (consumer/producer) are left untouched. Used by the
+   * periodic auto-refresh.
+   */
+  refreshAll(): void {
+    for (const panel of this.panels.values()) {
+      panel.reloadData();
+    }
   }
 
   /**
@@ -125,6 +141,7 @@ export class StreamLensPanel {
   private readonly manager: ClusterManager;
   private readonly topics: TopicController;
   private readonly groups: ConsumerGroupController;
+  private readonly schemas: SchemaRegistryController;
   // Per-panel sessions so concurrent consume/produce never collide.
   private readonly consumer: MessageConsumerController;
   private readonly producer: MessageProducerController;
@@ -140,8 +157,9 @@ export class StreamLensPanel {
     this.manager = deps.manager;
     this.topics = deps.topics;
     this.groups = deps.groups;
-    this.consumer = new MessageConsumerController(deps.manager);
-    this.producer = new MessageProducerController(deps.manager);
+    this.schemas = deps.schemas;
+    this.consumer = new MessageConsumerController(deps.manager, deps.schemas);
+    this.producer = new MessageProducerController(deps.manager, deps.schemas);
     this.route = initialRoute;
 
     const column =
@@ -215,6 +233,24 @@ export class StreamLensPanel {
     }
   }
 
+  /**
+   * Re-fetches and re-posts data for the current route without a full navigate
+   * (keeps webview UI state). For live operational views (consumer/producer)
+   * only the topic's registry schema is re-posted so a newly registered
+   * key/value schema surfaces without disrupting the streaming session. Used by
+   * the periodic auto-refresh.
+   */
+  reloadData(): void {
+    if (!this.ready) {
+      return;
+    }
+    if (this.route.view === "messageViewer" || this.route.view === "producer") {
+      void this.postTopicSchema(this.route.clusterId, this.route.topic);
+      return;
+    }
+    void this.loadRouteData(this.route);
+  }
+
   /** Closes this panel if it is an operational (non-primary) tab. */
   private closeIfOperational(): void {
     if (this.key !== "primary") {
@@ -233,7 +269,59 @@ export class StreamLensPanel {
       await this.postTopicDetail(route.clusterId, route.topic);
     } else if (route.view === "consumerGroupDetail") {
       await this.postGroupDetail(route.clusterId, route.groupId);
+    } else if (route.view === "schemaRegistry") {
+      await this.postSubjects(route.clusterId);
+      await this.postClusterTopics(route.clusterId);
+      if (route.editSubject) {
+        await this.postSubjectDetail(route.clusterId, route.editSubject);
+      }
     }
+  }
+
+  private async postSubjects(clusterId: string): Promise<void> {
+    try {
+      const subjects = await this.schemas.listSubjects(clusterId);
+      this.post({ command: "subjectList", payload: { clusterId, subjects } });
+    } catch (err) {
+      this.post({
+        command: "subjectList",
+        payload: { clusterId, subjects: [], error: toMessage(err) },
+      });
+    }
+  }
+
+  /** Posts the cluster's topic names so the schema editor can associate a
+   * new subject with a topic (TopicNameStrategy). Never throws. */
+  private async postClusterTopics(clusterId: string): Promise<void> {
+    try {
+      const topics = await this.topics.list(clusterId);
+      this.post({
+        command: "clusterTopics",
+        payload: { clusterId, topics: topics.map((t) => t.name) },
+      });
+    } catch {
+      this.post({ command: "clusterTopics", payload: { clusterId, topics: [] } });
+    }
+  }
+
+  private async postSubjectDetail(
+    clusterId: string,
+    subject: string
+  ): Promise<void> {
+    try {
+      const detail = await this.schemas.subjectDetail(clusterId, subject);
+      this.post({ command: "subjectDetail", payload: detail });
+    } catch (err) {
+      void vscode.window.showErrorMessage(toMessage(err));
+    }
+  }
+
+  private async postTopicSchema(
+    clusterId: string,
+    topic: string
+  ): Promise<void> {
+    const payload = await this.schemas.topicSchemas(clusterId, topic);
+    this.post({ command: "topicSchema", payload });
   }
 
   private async postGroupDetail(
@@ -524,6 +612,97 @@ export class StreamLensPanel {
       }
       case "stopProduce": {
         await this.producer.stop();
+        return;
+      }
+      case "requestTopicSchema": {
+        await this.postTopicSchema(
+          message.payload.clusterId,
+          message.payload.topic
+        );
+        return;
+      }
+      case "requestSubjects": {
+        await this.postSubjects(message.payload.clusterId);
+        return;
+      }
+      case "requestClusterTopics": {
+        await this.postClusterTopics(message.payload.clusterId);
+        return;
+      }
+      case "requestSubjectDetail": {
+        await this.postSubjectDetail(
+          message.payload.clusterId,
+          message.payload.subject
+        );
+        return;
+      }
+      case "requestSubjectVersion": {
+        try {
+          const detail = await this.schemas.subjectDetail(
+            message.payload.clusterId,
+            message.payload.subject
+          );
+          const version = await this.schemas.subjectVersion(
+            message.payload.clusterId,
+            message.payload.subject,
+            message.payload.version
+          );
+          this.post({
+            command: "subjectDetail",
+            payload: { ...detail, current: version },
+          });
+        } catch (err) {
+          void vscode.window.showErrorMessage(toMessage(err));
+        }
+        return;
+      }
+      case "validateSchema": {
+        const result = this.schemas.validateSchema(
+          message.payload.schemaType,
+          message.payload.schema
+        );
+        this.post({ command: "schemaValidation", payload: result });
+        return;
+      }
+      case "checkCompatibility": {
+        try {
+          const result = await this.schemas.checkCompatibility(
+            message.payload.clusterId,
+            message.payload.subject,
+            message.payload.schema,
+            message.payload.schemaType,
+            message.payload.level
+          );
+          this.post({ command: "compatibilityResult", payload: result });
+        } catch (err) {
+          this.post({
+            command: "compatibilityResult",
+            payload: {
+              subject: message.payload.subject,
+              level: message.payload.level,
+              compatible: false,
+              messages: [toMessage(err)],
+            },
+          });
+        }
+        return;
+      }
+      case "registerSchema": {
+        const result = await this.schemas.registerSchema(
+          message.payload.clusterId,
+          message.payload.subject,
+          message.payload.schema,
+          message.payload.schemaType
+        );
+        this.post({ command: "registerResult", payload: result });
+        if (result.ok) {
+          // Refresh the subject list + the newly registered subject's detail.
+          await this.postSubjects(message.payload.clusterId);
+          await this.postSubjectDetail(
+            message.payload.clusterId,
+            message.payload.subject
+          );
+        }
         return;
       }
     }

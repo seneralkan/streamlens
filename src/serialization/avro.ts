@@ -51,7 +51,7 @@ export const avroDeserializer: Deserializer = {
       return {
         text: buffer.toString("hex"),
         format: "hex",
-        error: `Avro çözümlenemedi: ${toMessage(err)}`,
+        error: l10n.t("Failed to decode Avro: {0}", toMessage(err)),
       };
     }
   },

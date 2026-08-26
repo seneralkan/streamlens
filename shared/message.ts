@@ -11,7 +11,8 @@ export type DeserializerId =
   | "hex"
   | "base64"
   | "avro"
-  | "protobuf";
+  | "protobuf"
+  | "schema-registry";
 
 /** Human labels for the deserializer picker. */
 export const DESERIALIZER_LABELS: Record<DeserializerId, string> = {
@@ -22,6 +23,7 @@ export const DESERIALIZER_LABELS: Record<DeserializerId, string> = {
   base64: "Base64",
   avro: "Avro",
   protobuf: "Protobuf",
+  "schema-registry": "Schema Registry (auto)",
 };
 
 /** Where to start reading when a consume session begins. */

@@ -1,12 +1,23 @@
 import { randomUUID } from "crypto";
 import { CompressionTypes } from "kafkajs";
+import { l10n } from "vscode";
 import type { Kafka, Message, Producer } from "kafkajs";
 import type {
   ProduceOptions,
   ProduceStatus,
   ProducedRecord,
 } from "../../shared/message";
-import { encodeField } from "../serialization/serializers";
+import {
+  encodeField,
+  encodeRegistryField,
+  randomRegistryValue,
+  type ResolvedSchema,
+} from "../serialization/serializers";
+
+/** Resolves the latest registry schema for a subject (for schema-aware produce). */
+export type ProducerSchemaResolver = (
+  subject: string
+) => Promise<ResolvedSchema | undefined>;
 
 /** Callbacks the producer session uses to stream results to the panel. */
 export interface ProducerSessionCallbacks {
@@ -36,7 +47,8 @@ export class MessageProducerSession {
   constructor(
     private readonly kafka: Kafka,
     private readonly options: ProduceOptions,
-    private readonly callbacks: ProducerSessionCallbacks
+    private readonly callbacks: ProducerSessionCallbacks,
+    private readonly schemaResolver?: ProducerSchemaResolver
   ) {}
 
   /** Connects, produces once (manual) or starts the auto loop. */
@@ -79,22 +91,41 @@ export class MessageProducerSession {
         (h) => h.key.trim() !== ""
       );
 
+      // Resolve registry schemas once per batch when schema-aware serializers
+      // are selected. Failure to resolve surfaces as a produce error.
+      const keyRegistry =
+        this.options.keySerializer === "schema-registry"
+          ? await this.resolveSchema(`${this.options.topic}-key`)
+          : undefined;
+      const valueRegistry =
+        this.options.valueSerializer === "schema-registry"
+          ? await this.resolveValueSchema()
+          : undefined;
+
       for (let i = 0; i < count; i++) {
         const keyText = this.options.generateRandomKeys
-          ? randomUUID()
+          ? keyRegistry
+            ? randomRegistryValue(keyRegistry)
+            : randomUUID()
           : this.options.key;
         const valueText = this.options.generateRandomValues
-          ? this.randomValue(i)
+          ? valueRegistry
+            ? randomRegistryValue(valueRegistry)
+            : this.randomValue(i)
           : this.options.value;
 
-        const keyBuf = encodeField(keyText, this.options.keySerializer, {
-          schema: this.options.keySchema,
-          protoType: this.options.keyProtoType,
-        });
-        const valueBuf = encodeField(valueText, this.options.valueSerializer, {
-          schema: this.options.valueSchema,
-          protoType: this.options.valueProtoType,
-        });
+        const keyBuf = keyRegistry
+          ? encodeRegistryField(keyText, keyRegistry)
+          : encodeField(keyText, this.options.keySerializer, {
+              schema: this.options.keySchema,
+              protoType: this.options.keyProtoType,
+            });
+        const valueBuf = valueRegistry
+          ? encodeRegistryField(valueText, valueRegistry)
+          : encodeField(valueText, this.options.valueSerializer, {
+              schema: this.options.valueSchema,
+              protoType: this.options.valueProtoType,
+            });
 
         const message: Message = { key: keyBuf, value: valueBuf };
         if (this.options.partition != null && this.options.partition >= 0) {
@@ -145,6 +176,50 @@ export class MessageProducerSession {
     } finally {
       this.sending = false;
     }
+  }
+
+  /**
+   * Resolves the latest registry schema for a subject, throwing a descriptive
+   * error when the registry is unavailable or the subject is missing.
+   */
+  private async resolveSchema(subject: string): Promise<ResolvedSchema> {
+    if (!this.schemaResolver) {
+      throw new Error(
+        l10n.t("Schema Registry is not configured for this cluster.")
+      );
+    }
+    const resolved = await this.schemaResolver(subject);
+    if (!resolved) {
+      throw new Error(
+        l10n.t('No schema registered for subject "{0}".', subject)
+      );
+    }
+    return resolved;
+  }
+
+  /**
+   * Resolves the value schema for the topic. Prefers the TopicNameStrategy
+   * subject `<topic>-value`, then falls back to a bare `<topic>` subject to
+   * support non-standard registrations (mirrors the topic-detail resolver).
+   */
+  private async resolveValueSchema(): Promise<ResolvedSchema> {
+    if (!this.schemaResolver) {
+      throw new Error(
+        l10n.t("Schema Registry is not configured for this cluster.")
+      );
+    }
+    const preferred = `${this.options.topic}-value`;
+    const bySubject = await this.schemaResolver(preferred);
+    if (bySubject) {
+      return bySubject;
+    }
+    const byTopic = await this.schemaResolver(this.options.topic);
+    if (byTopic) {
+      return byTopic;
+    }
+    throw new Error(
+      l10n.t('No schema registered for subject "{0}".', preferred)
+    );
   }
 
   /** Builds display records, distributing base offsets across the batch. */

@@ -31,6 +31,15 @@ import type {
   ProducedRecord,
   ProduceStatus,
 } from "./message";
+import type {
+  CompatibilityCheckResult,
+  SchemaRegisterResult,
+  SchemaType,
+  SchemaValidationResult,
+  SubjectDetail,
+  SubjectSummary,
+  TopicSchemas,
+} from "./schema";
 
 /** A screen the webview can render, with its initial data. */
 export type WebviewRoute =
@@ -41,7 +50,8 @@ export type WebviewRoute =
   | { view: "createTopic"; clusterId: string }
   | { view: "consumerGroupDetail"; clusterId: string; groupId: string }
   | { view: "messageViewer"; clusterId: string; topic: string }
-  | { view: "producer"; clusterId: string; topic: string };
+  | { view: "producer"; clusterId: string; topic: string }
+  | { view: "schemaRegistry"; clusterId: string; editSubject?: string; create?: boolean };
 
 /** Messages sent from the webview to the extension host. */
 export type WebviewToHostMessage =
@@ -74,6 +84,40 @@ export type WebviewToHostMessage =
   | { command: "stopConsume"; payload?: undefined }
   | { command: "produceMessages"; payload: ProduceOptions }
   | { command: "stopProduce"; payload?: undefined }
+  | { command: "requestTopicSchema"; payload: { clusterId: string; topic: string } }
+  | { command: "requestSubjects"; payload: { clusterId: string } }
+  | {
+      command: "requestSubjectDetail";
+      payload: { clusterId: string; subject: string };
+    }
+  | {
+      command: "requestSubjectVersion";
+      payload: { clusterId: string; subject: string; version: number };
+    }
+  | {
+      command: "validateSchema";
+      payload: { schemaType: SchemaType; schema: string };
+    }
+  | {
+      command: "checkCompatibility";
+      payload: {
+        clusterId: string;
+        subject: string;
+        schemaType: SchemaType;
+        schema: string;
+        level?: string;
+      };
+    }
+  | {
+      command: "registerSchema";
+      payload: {
+        clusterId: string;
+        subject: string;
+        schemaType: SchemaType;
+        schema: string;
+      };
+    }
+  | { command: "requestClusterTopics"; payload: { clusterId: string } }
   | { command: "showError"; payload: { message: string } };
 
 /** Messages sent from the extension host to the webview. */
@@ -91,7 +135,17 @@ export type HostToWebviewMessage =
   | { command: "consumedMessages"; payload: ConsumedMessage[] }
   | { command: "consumeStatus"; payload: ConsumeStatus }
   | { command: "producedRecords"; payload: ProducedRecord[] }
-  | { command: "produceStatus"; payload: ProduceStatus };
+  | { command: "produceStatus"; payload: ProduceStatus }
+  | { command: "topicSchema"; payload: TopicSchemas }
+  | {
+      command: "subjectList";
+      payload: { clusterId: string; subjects: SubjectSummary[]; error?: string };
+    }
+  | { command: "subjectDetail"; payload: SubjectDetail }
+  | { command: "schemaValidation"; payload: SchemaValidationResult }
+  | { command: "compatibilityResult"; payload: CompatibilityCheckResult }
+  | { command: "registerResult"; payload: SchemaRegisterResult }
+  | { command: "clusterTopics"; payload: { clusterId: string; topics: string[] } };
 
 /** Convenience command-name unions. */
 export type WebviewCommand = WebviewToHostMessage["command"];

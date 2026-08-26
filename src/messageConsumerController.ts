@@ -1,6 +1,7 @@
 import type { ClusterManager } from "./kafka/clusterManager";
 import { l10n } from "vscode";
 import type { ConsumeOptions } from "../shared/message";
+import type { SchemaRegistryController } from "./schemaRegistryController";
 import {
   MessageConsumerSession,
   type ConsumerSessionCallbacks,
@@ -14,7 +15,10 @@ import {
 export class MessageConsumerController {
   private session: MessageConsumerSession | undefined;
 
-  constructor(private readonly manager: ClusterManager) {}
+  constructor(
+    private readonly manager: ClusterManager,
+    private readonly schemas?: SchemaRegistryController
+  ) {}
 
   /** Starts a consume session, replacing any existing one. */
   async start(
@@ -29,7 +33,22 @@ export class MessageConsumerController {
       throw new Error(l10n.t("Cluster is not connected. Connect first."));
     }
 
-    const session = new MessageConsumerSession(kafka, admin, options, callbacks);
+    const resolver = this.schemas
+      ? async (id: number) => {
+          const info = await this.schemas!.schemaById(options.clusterId, id);
+          return info
+            ? { schema: info.schema, schemaType: info.schemaType }
+            : undefined;
+        }
+      : undefined;
+
+    const session = new MessageConsumerSession(
+      kafka,
+      admin,
+      options,
+      callbacks,
+      resolver
+    );
     this.session = session;
     try {
       await session.start();

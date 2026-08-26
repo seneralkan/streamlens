@@ -16,5 +16,8 @@
   "cmd.consumeMessages.title": "Create Consumer",
   "cmd.produceMessages.title": "Create Producer",
   "cmd.openGroupDetail.title": "Consumer Group Detail",
-  "cmd.deleteConsumerGroup.title": "Delete Consumer Group"
+  "cmd.deleteConsumerGroup.title": "Delete Consumer Group",
+  "cmd.openSchemaRegistry.title": "Open Schema Registry",
+  "cmd.createSchema.title": "New Schema",
+  "cmd.editSchema.title": "Edit Schema"
 }
