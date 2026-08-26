@@ -29,12 +29,16 @@ export interface GroupPartitionOffset {
   partition: number;
   /** Committed offset, or null when the group has never committed. */
   committedOffset: string | null;
+  /** Log-start offset (low water mark). */
+  startOffset: string;
   /** Log-end offset (high water mark). */
   endOffset: string;
   /** endOffset - committedOffset, or null when there is no commit. */
   lag: number | null;
   /** Member id currently owning this partition, if any. */
   memberId?: string;
+  /** Client id of the owning member, if any (for visualization/labels). */
+  clientId?: string;
 }
 
 /** A member of a consumer group with its partition assignments. */

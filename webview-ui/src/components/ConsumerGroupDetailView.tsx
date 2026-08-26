@@ -9,6 +9,7 @@ import type {
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
 import { Banner, Button, Card, Field, Select, TextInput } from "./ui";
+import { LagBars, PartitionOwnershipMatrix } from "./ConsumerGroupViz";
 
 const STATE_COLOR: Record<ConsumerGroupState, string> = {
   Stable: "var(--vscode-charts-green)",
@@ -255,6 +256,10 @@ export default function ConsumerGroupDetailView({
         </section>
       )}
 
+      <PartitionOwnershipMatrix detail={detail} />
+
+      <LagBars detail={detail} />
+
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold m-0 text-vscode-desc uppercase tracking-wide">
           {t("group.partitionLag")}
@@ -299,7 +304,7 @@ export default function ConsumerGroupDetailView({
                       {o.lag == null ? "—" : o.lag.toLocaleString()}
                     </td>
                     <td className="py-2 font-mono text-xs text-vscode-desc break-all">
-                      {o.memberId ?? "—"}
+                      {o.clientId ?? o.memberId ?? "—"}
                     </td>
                   </tr>
                 ))}

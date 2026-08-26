@@ -19,5 +19,9 @@
   "cmd.deleteConsumerGroup.title": "Consumer Group'u Sil",
   "cmd.openSchemaRegistry.title": "Schema Registry'yi Aç",
   "cmd.createSchema.title": "Yeni Şema",
-  "cmd.editSchema.title": "Şemayı Düzenle"
+  "cmd.editSchema.title": "Şemayı Düzenle",
+  "cmd.deleteSchema.title": "Şemayı Sil",
+  "cmd.topicActions.title": "Topic İşlemleri",
+  "cmd.groupActions.title": "Consumer Group İşlemleri",
+  "cmd.subjectActions.title": "Şema İşlemleri"
 }

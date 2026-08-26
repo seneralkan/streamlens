@@ -15,6 +15,7 @@ import {
   listConsumerGroups,
   offsetResetBlockReason,
   previewOffsetReset,
+  verifyOffsetReset,
 } from "./kafka/consumerGroupService";
 
 /**
@@ -64,12 +65,33 @@ export class ConsumerGroupController {
       if (blocked) {
         return { ok: false, message: blocked, groupId: req.groupId };
       }
-      const count = await applyOffsetReset(admin, req);
+      const targets = await applyOffsetReset(admin, req);
+      const drifted = await verifyOffsetReset(
+        admin,
+        req.groupId,
+        req.topic,
+        targets
+      );
+      if (drifted.length > 0) {
+        // The commit was accepted but the offsets no longer match the target —
+        // a live consumer re-committed its own position. Surface this instead
+        // of a misleading success so the user knows to stop the consumer.
+        return {
+          ok: false,
+          message: l10n.t(
+            "Reset was applied but {0} of {1} partitions already moved again (partitions: {2}). A live consumer is committing offsets for this group — stop it, then reset.",
+            drifted.length,
+            targets.length,
+            drifted.join(", ")
+          ),
+          groupId: req.groupId,
+        };
+      }
       return {
         ok: true,
         message: l10n.t(
           "{0} partitions reset for {1} ({2}).",
-          count,
+          targets.length,
           req.topic,
           req.mode
         ),
