@@ -128,6 +128,7 @@
   "overview.role": "Role",
   "overview.roleBroker": "broker",
   "overview.roleController": "controller",
+  "overview.support": "Buy me a coffee",
   "producer.addHeader": "Add header",
   "producer.autoModeHint": "In auto mode, one batch is produced per second; stop with \"Stop\".",
   "producer.compression": "Compression",
