@@ -430,6 +430,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.11.30",
+    "@types/snappyjs": "^0.7.1",
     "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^8.68.0",
     "@typescript-eslint/parser": "^8.68.0",
@@ -442,6 +443,7 @@
   "dependencies": {
     "avsc": "^5.7.9",
     "kafkajs": "^2.2.4",
-    "protobufjs": "^7.6.5"
+    "protobufjs": "^7.6.5",
+    "snappyjs": "^0.7.0"
   }
 }

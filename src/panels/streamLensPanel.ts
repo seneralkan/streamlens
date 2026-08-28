@@ -11,6 +11,7 @@ import type { ConsumerGroupController } from "../consumerGroupController";
 import type { SchemaRegistryController } from "../schemaRegistryController";
 import { MessageConsumerController } from "../messageConsumerController";
 import { MessageProducerController } from "../messageProducerController";
+import { ProducerPresetStore } from "../presets/producerPresetStore";
 import { getWebviewHtml } from "./webviewHtml";
 
 /** Shared, stateless dependencies handed to every panel. */
@@ -145,6 +146,7 @@ export class StreamLensPanel {
   // Per-panel sessions so concurrent consume/produce never collide.
   private readonly consumer: MessageConsumerController;
   private readonly producer: MessageProducerController;
+  private readonly presets: ProducerPresetStore;
 
   constructor(
     private readonly host: PanelManager,
@@ -160,6 +162,7 @@ export class StreamLensPanel {
     this.schemas = deps.schemas;
     this.consumer = new MessageConsumerController(deps.manager, deps.schemas);
     this.producer = new MessageProducerController(deps.manager, deps.schemas);
+    this.presets = new ProducerPresetStore(deps.context.globalState);
     this.route = initialRoute;
 
     const column =
@@ -322,6 +325,12 @@ export class StreamLensPanel {
   ): Promise<void> {
     const payload = await this.schemas.topicSchemas(clusterId, topic);
     this.post({ command: "topicSchema", payload });
+  }
+
+  /** Posts the saved producer presets for a cluster + topic. */
+  private postPresets(clusterId: string, topic: string): void {
+    const presets = this.presets.list(clusterId, topic);
+    this.post({ command: "presetList", payload: { clusterId, topic, presets } });
   }
 
   private async postGroupDetail(
@@ -613,6 +622,28 @@ export class StreamLensPanel {
       }
       case "stopProduce": {
         await this.producer.stop();
+        return;
+      }
+      case "requestPresets": {
+        this.postPresets(message.payload.clusterId, message.payload.topic);
+        return;
+      }
+      case "savePreset": {
+        await this.presets.save(
+          message.payload.clusterId,
+          message.payload.topic,
+          message.payload.preset
+        );
+        this.postPresets(message.payload.clusterId, message.payload.topic);
+        return;
+      }
+      case "deletePreset": {
+        await this.presets.delete(
+          message.payload.clusterId,
+          message.payload.topic,
+          message.payload.id
+        );
+        this.postPresets(message.payload.clusterId, message.payload.topic);
         return;
       }
       case "requestTopicSchema": {

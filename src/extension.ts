@@ -15,12 +15,15 @@ import {
   SubjectTreeItem,
 } from "./views/clustersTreeProvider";
 import { PanelManager } from "./panels/streamLensPanel";
+import { registerCompressionCodecs } from "./kafka/compressionCodecs";
 import type { ClusterConnection } from "../shared/connection";
 
 let manager: ClusterManager | undefined;
 let panels: PanelManager | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
+  // Register pure-JS Snappy support once, before any produce/consume runs.
+  registerCompressionCodecs();
   const store = new ConnectionStore(context);
   manager = new ClusterManager();
   const controller = new ClusterController(store, manager);
