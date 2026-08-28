@@ -30,6 +30,14 @@ const AUTO_INTERVAL_MS = 1000;
 const COMPRESSION: Record<string, CompressionTypes> = {
   none: CompressionTypes.None,
   gzip: CompressionTypes.GZIP,
+  snappy: CompressionTypes.Snappy,
+};
+
+/** Maps the UI ack level to KafkaJS acks (-1 = all, 1 = leader, 0 = none). */
+const ACKS: Record<string, number> = {
+  none: 0,
+  leader: 1,
+  all: -1,
 };
 
 /**
@@ -149,6 +157,11 @@ export class MessageProducerSession {
         topic: this.options.topic,
         messages,
         compression: COMPRESSION[this.options.compression] ?? CompressionTypes.None,
+        // Idempotent producers require acks=all; the option is forced to "all"
+        // in the UI, but guard here too so the broker never rejects the send.
+        acks: this.options.idempotent
+          ? -1
+          : ACKS[this.options.acks] ?? -1,
       });
       const durationMs = Date.now() - startedAt;
 

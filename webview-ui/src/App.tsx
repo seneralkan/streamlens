@@ -17,6 +17,7 @@ import type {
   ConsumeStatus,
   ProducedRecord,
   ProduceOptions,
+  ProducerPreset,
   ProduceStatus,
 } from "../../shared/message";
 import type {
@@ -74,6 +75,7 @@ export default function App() {
   const [produceStatus, setProduceStatus] = useState<
     ProduceStatus | undefined
   >();
+  const [producerPresets, setProducerPresets] = useState<ProducerPreset[]>([]);
   const [subjectList, setSubjectList] = useState<SubjectSummary[] | undefined>();
   const [subjectError, setSubjectError] = useState<string | undefined>();
   const [subjectDetail, setSubjectDetail] = useState<
@@ -122,6 +124,7 @@ export default function App() {
           if (message.payload.view !== "producer") {
             setProducedRecords([]);
             setProduceStatus(undefined);
+            setProducerPresets([]);
           }
           if (
             message.payload.view !== "topicDetail" &&
@@ -183,6 +186,9 @@ export default function App() {
           break;
         case "produceStatus":
           setProduceStatus(message.payload);
+          break;
+        case "presetList":
+          setProducerPresets(message.payload.presets);
           break;
         case "topicSchema":
           setTopicSchema(message.payload);
@@ -251,6 +257,7 @@ export default function App() {
               records={producedRecords}
               status={produceStatus}
               schema={topicSchema}
+              presets={producerPresets}
               onProduce={(options: ProduceOptions) =>
                 vscode.postMessage({
                   command: "produceMessages",
@@ -259,6 +266,26 @@ export default function App() {
               }
               onStop={() => vscode.postMessage({ command: "stopProduce" })}
               onClear={() => setProducedRecords([])}
+              onSavePreset={(preset: ProducerPreset) =>
+                vscode.postMessage({
+                  command: "savePreset",
+                  payload: {
+                    clusterId: route.clusterId,
+                    topic: route.topic,
+                    preset,
+                  },
+                })
+              }
+              onDeletePreset={(id: string) =>
+                vscode.postMessage({
+                  command: "deletePreset",
+                  payload: {
+                    clusterId: route.clusterId,
+                    topic: route.topic,
+                    id,
+                  },
+                })
+              }
             />
           )}
         </div>

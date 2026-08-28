@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
+  AckLevel,
   CompressionId,
   DeserializerId,
   ProducedRecord,
   ProduceHeader,
   ProduceMode,
   ProduceOptions,
+  ProducerPreset,
   ProduceStatus,
 } from "../../../shared/message";
 import { DESERIALIZER_LABELS } from "../../../shared/message";
@@ -189,18 +191,24 @@ export default function ProducerView({
   records,
   status,
   schema,
+  presets,
   onProduce,
   onStop,
   onClear,
+  onSavePreset,
+  onDeletePreset,
 }: {
   clusterId: string;
   topic: string;
   records: ProducedRecord[];
   status?: ProduceStatus;
   schema?: TopicSchemas;
+  presets: ProducerPreset[];
   onProduce: (options: ProduceOptions) => void;
   onStop: () => void;
   onClear: () => void;
+  onSavePreset: (preset: ProducerPreset) => void;
+  onDeletePreset: (id: string) => void;
 }) {
   const t = useT();
   const [keySerializer, setKeySerializer] = useState<DeserializerId>("string");
@@ -231,6 +239,9 @@ export default function ProducerView({
   const [partition, setPartition] = useState("");
   const [compression, setCompression] = useState<CompressionId>("none");
   const [idempotent, setIdempotent] = useState(false);
+  const [acks, setAcks] = useState<AckLevel>("all");
+  // Idempotent producers require acks=all; reflect (and lock) that in the UI.
+  const effectiveAcks: AckLevel = idempotent ? "all" : acks;
   const { width: sidebarWidth, separatorProps } = useResizableWidth(320);
 
   const [filters, setFilters] = useState<ColumnFilters>(EMPTY_FILTERS);
@@ -238,6 +249,11 @@ export default function ProducerView({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportH, setViewportH] = useState(480);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Preset UI: selected preset in the dropdown, and the inline save-name input.
+  const [selectedPresetId, setSelectedPresetId] = useState("");
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [presetName, setPresetName] = useState("");
 
   const [startedAt, setStartedAt] = useState<number | undefined>();
   const [now, setNow] = useState(Date.now());
@@ -255,6 +271,10 @@ export default function ProducerView({
   useEffect(() => {
     vscode.postMessage({
       command: "requestTopicSchema",
+      payload: { clusterId, topic },
+    });
+    vscode.postMessage({
+      command: "requestPresets",
       payload: { clusterId, topic },
     });
     // Reset transient validation errors when the target topic changes.
@@ -332,6 +352,7 @@ export default function ProducerView({
       partition: partition.trim() === "" ? undefined : Number(partition),
       compression,
       idempotent,
+      acks: effectiveAcks,
       keySchema: schemaNeeded(keySerializer) ? keySchema : undefined,
       valueSchema: schemaNeeded(valueSerializer) ? valueSchema : undefined,
       keyProtoType: keySerializer === "protobuf" ? keyProtoType : undefined,
@@ -341,6 +362,76 @@ export default function ProducerView({
     setStartedAt(Date.now());
     setNow(Date.now());
     onProduce(options);
+  };
+
+  /** Captures the current editable "event" fields as a named preset. */
+  const saveCurrentPreset = () => {
+    const name = presetName.trim();
+    if (name === "") {
+      return;
+    }
+    const preset: ProducerPreset = {
+      id:
+        (globalThis.crypto?.randomUUID?.() ??
+          `preset-${Date.now()}-${Math.floor(Math.random() * 1e6)}`),
+      name,
+      createdAt: Date.now(),
+      keySerializer,
+      valueSerializer,
+      key: keyText,
+      value: valueText,
+      headers: headers.filter((h) => h.key.trim() !== ""),
+      headersMode,
+      headersJson,
+      partition,
+      compression,
+      acks: effectiveAcks,
+      keySchema: keySchema || undefined,
+      valueSchema: valueSchema || undefined,
+      keyProtoType: keyProtoType || undefined,
+      valueProtoType: valueProtoType || undefined,
+    };
+    onSavePreset(preset);
+    setSavingPreset(false);
+    setPresetName("");
+  };
+
+  /** Loads a preset's fields into the form. */
+  const applyPreset = (preset: ProducerPreset) => {
+    setKeySerializer(preset.keySerializer);
+    setValueSerializer(preset.valueSerializer);
+    setKeyText(preset.key);
+    setValueText(preset.value);
+    setHeaders(preset.headers);
+    setHeadersMode(preset.headersMode);
+    setHeadersJson(preset.headersJson);
+    setPartition(preset.partition);
+    setCompression(preset.compression);
+    setAcks(preset.acks ?? "all");
+    setKeySchema(preset.keySchema ?? "");
+    setValueSchema(preset.valueSchema ?? "");
+    setKeyProtoType(preset.keyProtoType ?? "");
+    setValueProtoType(preset.valueProtoType ?? "");
+    // A loaded preset already chose its serializers; don't let the schema
+    // auto-select effect override them.
+    valueAutoRef.current = true;
+    keyAutoRef.current = true;
+    setValidationError(undefined);
+    setHeadersError(undefined);
+  };
+
+  const loadSelectedPreset = () => {
+    const preset = presets.find((p) => p.id === selectedPresetId);
+    if (preset) {
+      applyPreset(preset);
+    }
+  };
+
+  const deleteSelectedPreset = () => {
+    if (selectedPresetId) {
+      onDeletePreset(selectedPresetId);
+      setSelectedPresetId("");
+    }
   };
 
   // Virtualization window.
@@ -430,6 +521,22 @@ export default function ProducerView({
             <SectionTitle>{t("common.configuration")}</SectionTitle>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-3">
+            <PresetBar
+              presets={presets}
+              selectedId={selectedPresetId}
+              onSelect={setSelectedPresetId}
+              onLoad={loadSelectedPreset}
+              onDelete={deleteSelectedPreset}
+              saving={savingPreset}
+              presetName={presetName}
+              onPresetNameChange={setPresetName}
+              onStartSave={() => setSavingPreset(true)}
+              onCancelSave={() => {
+                setSavingPreset(false);
+                setPresetName("");
+              }}
+              onConfirmSave={saveCurrentPreset}
+            />
             {schema?.registryConfigured && (schema.key || schema.value) && (
               <ProducerSchemaHint schema={schema} />
             )}
@@ -673,6 +780,7 @@ export default function ProducerView({
                   options={[
                     { value: "none", label: t("common.none") },
                     { value: "gzip", label: t("producer.compressionGzip") },
+                    { value: "snappy", label: t("producer.compressionSnappy") },
                   ]}
                 />
                 <label className="flex items-center gap-2 text-xs text-vscode-fg">
@@ -683,6 +791,32 @@ export default function ProducerView({
                   />
                   {t("producer.idempotence")}
                 </label>
+                {idempotent && (
+                  <span className="text-[11px] text-vscode-desc pl-6">
+                    {t("producer.idempotenceHint")}
+                  </span>
+                )}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-vscode-desc w-[70px]">
+                    {t("producer.acks")}
+                  </span>
+                  <div className="flex rounded overflow-hidden border border-vscode-border">
+                    {(["none", "leader", "all"] as AckLevel[]).map((level) => (
+                      <button
+                        key={level}
+                        disabled={idempotent}
+                        onClick={() => setAcks(level)}
+                        className={`px-3 py-1 text-xs ${
+                          effectiveAcks === level
+                            ? "bg-vscode-btn-bg text-vscode-btn-fg"
+                            : "text-vscode-fg"
+                        } ${idempotent ? "opacity-60 cursor-not-allowed" : ""}`}
+                      >
+                        {t(`producer.acks.${level}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </Section>
           </div>
@@ -835,6 +969,128 @@ export default function ProducerView({
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="text-sm font-semibold m-0 text-vscode-fg">{children}</h2>
+  );
+}
+
+/**
+ * Save/load/delete UI for producer event presets. Lets a developer store the
+ * current message and replay it later without re-typing key/value/headers.
+ */
+function PresetBar({
+  presets,
+  selectedId,
+  onSelect,
+  onLoad,
+  onDelete,
+  saving,
+  presetName,
+  onPresetNameChange,
+  onStartSave,
+  onCancelSave,
+  onConfirmSave,
+}: {
+  presets: ProducerPreset[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+  onLoad: () => void;
+  onDelete: () => void;
+  saving: boolean;
+  presetName: string;
+  onPresetNameChange: (name: string) => void;
+  onStartSave: () => void;
+  onCancelSave: () => void;
+  onConfirmSave: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="rounded-md border border-vscode-border-subtle bg-vscode-surface p-2.5 flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] uppercase tracking-wide text-vscode-desc font-medium">
+          {t("producer.presets")}
+        </span>
+        {!saving && (
+          <button
+            onClick={onStartSave}
+            title={t("producer.savePreset")}
+            className="text-[11px] px-2 py-0.5 rounded border border-vscode-border hover:bg-vscode-list-hover text-vscode-fg"
+          >
+            ＋ {t("producer.savePreset")}
+          </button>
+        )}
+      </div>
+
+      {saving && (
+        <div className="flex items-center gap-1.5">
+          <TextInput
+            autoFocus
+            value={presetName}
+            placeholder={t("producer.presetNamePlaceholder")}
+            onChange={(e) => onPresetNameChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                onConfirmSave();
+              } else if (e.key === "Escape") {
+                onCancelSave();
+              }
+            }}
+            className="flex-1 text-xs"
+          />
+          <button
+            onClick={onConfirmSave}
+            disabled={presetName.trim() === ""}
+            className="text-[11px] px-2 py-1 rounded bg-vscode-btn-bg text-vscode-btn-fg hover:bg-vscode-btn-hover disabled:opacity-50"
+          >
+            {t("common.save")}
+          </button>
+          <button
+            onClick={onCancelSave}
+            aria-label={t("common.cancel")}
+            title={t("common.cancel")}
+            className="text-[11px] px-1.5 py-1 rounded text-vscode-desc hover:text-vscode-fg"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {presets.length === 0 ? (
+        <span className="text-[11px] text-vscode-desc">
+          {t("producer.noPresets")}
+        </span>
+      ) : (
+        <div className="flex items-center gap-1.5">
+          <Select
+            value={selectedId}
+            onChange={(e) => onSelect(e.target.value)}
+            aria-label={t("producer.presets")}
+            className="flex-1 text-xs"
+          >
+            <option value="">{t("producer.selectPreset")}</option>
+            {presets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+          <button
+            onClick={onLoad}
+            disabled={selectedId === ""}
+            className="text-[11px] px-2 py-1 rounded border border-vscode-border hover:bg-vscode-list-hover text-vscode-fg disabled:opacity-50"
+          >
+            {t("producer.loadPreset")}
+          </button>
+          <button
+            onClick={onDelete}
+            disabled={selectedId === ""}
+            aria-label={t("common.delete")}
+            title={t("common.delete")}
+            className="text-[11px] px-1.5 py-1 rounded text-vscode-desc hover:text-vscode-error disabled:opacity-50"
+          >
+            🗑
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

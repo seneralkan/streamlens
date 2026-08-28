@@ -29,6 +29,7 @@ import type {
   ConsumeStatus,
   ProduceOptions,
   ProducedRecord,
+  ProducerPreset,
   ProduceStatus,
 } from "./message";
 import type {
@@ -84,6 +85,18 @@ export type WebviewToHostMessage =
   | { command: "stopConsume"; payload?: undefined }
   | { command: "produceMessages"; payload: ProduceOptions }
   | { command: "stopProduce"; payload?: undefined }
+  | {
+      command: "requestPresets";
+      payload: { clusterId: string; topic: string };
+    }
+  | {
+      command: "savePreset";
+      payload: { clusterId: string; topic: string; preset: ProducerPreset };
+    }
+  | {
+      command: "deletePreset";
+      payload: { clusterId: string; topic: string; id: string };
+    }
   | { command: "requestTopicSchema"; payload: { clusterId: string; topic: string } }
   | { command: "requestSubjects"; payload: { clusterId: string } }
   | {
@@ -136,6 +149,10 @@ export type HostToWebviewMessage =
   | { command: "consumeStatus"; payload: ConsumeStatus }
   | { command: "producedRecords"; payload: ProducedRecord[] }
   | { command: "produceStatus"; payload: ProduceStatus }
+  | {
+      command: "presetList";
+      payload: { clusterId: string; topic: string; presets: ProducerPreset[] };
+    }
   | { command: "topicSchema"; payload: TopicSchemas }
   | {
       command: "subjectList";

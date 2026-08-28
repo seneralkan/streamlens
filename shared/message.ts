@@ -114,11 +114,15 @@ export interface ProduceHeader {
   value: string;
 }
 
-/** Compression codecs supported for producing (only None/gzip are built-in). */
-export type CompressionId = "none" | "gzip";
+/** Compression codecs supported for producing. gzip is built into KafkaJS;
+ * snappy is registered via a pure-JS codec at activation. */
+export type CompressionId = "none" | "gzip" | "snappy";
 
 /** Manual sends a batch once; auto repeats on an interval until stopped. */
 export type ProduceMode = "manual" | "auto";
+
+/** Producer acknowledgement level. Maps to Kafka acks 0 / 1 / -1. */
+export type AckLevel = "none" | "leader" | "all";
 
 /** Options for a produce action. */
 export interface ProduceOptions {
@@ -138,7 +142,34 @@ export interface ProduceOptions {
   partition?: number;
   compression: CompressionId;
   idempotent: boolean;
+  /** Acknowledgements to wait for. Forced to "all" when idempotent. */
+  acks: AckLevel;
   /** Avro/Protobuf schema material. */
+  keySchema?: string;
+  valueSchema?: string;
+  keyProtoType?: string;
+  valueProtoType?: string;
+}
+
+/** A saved producer "event" preset for quick reuse during local development. */
+export interface ProducerPreset {
+  /** Stable id (generated on save). */
+  id: string;
+  /** User-facing label. */
+  name: string;
+  /** Epoch millis when the preset was saved. */
+  createdAt: number;
+  keySerializer: DeserializerId;
+  valueSerializer: DeserializerId;
+  key: string;
+  value: string;
+  headers: ProduceHeader[];
+  headersMode: "pairs" | "json";
+  headersJson: string;
+  /** Target partition as entered in the form ("" = default partitioner). */
+  partition: string;
+  compression: CompressionId;
+  acks: AckLevel;
   keySchema?: string;
   valueSchema?: string;
   keyProtoType?: string;
