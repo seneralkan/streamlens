@@ -3,11 +3,7 @@ import type { TopicActionResult } from "../../../shared/topic";
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
 import { Banner, Button, Field, TextInput } from "./ui";
-
-interface ConfigRow {
-  name: string;
-  value: string;
-}
+import { ConfigEditor, type ConfigEditorItem } from "./ConfigEditor";
 
 export default function CreateTopicView({
   clusterId,
@@ -20,19 +16,9 @@ export default function CreateTopicView({
   const [name, setName] = useState("");
   const [numPartitions, setNumPartitions] = useState(1);
   const [replicationFactor, setReplicationFactor] = useState(1);
-  const [configs, setConfigs] = useState<ConfigRow[]>([]);
+  const [configs, setConfigs] = useState<ConfigEditorItem[]>([]);
+  const [configValid, setConfigValid] = useState(true);
   const [error, setError] = useState<string | undefined>();
-
-  const addConfig = () =>
-    setConfigs((prev) => [...prev, { name: "", value: "" }]);
-
-  const updateConfig = (index: number, patch: Partial<ConfigRow>) =>
-    setConfigs((prev) =>
-      prev.map((row, i) => (i === index ? { ...row, ...patch } : row))
-    );
-
-  const removeConfig = (index: number) =>
-    setConfigs((prev) => prev.filter((_, i) => i !== index));
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -48,6 +34,10 @@ export default function CreateTopicView({
     }
     if (replicationFactor < 1) {
       setError(t("createTopic.errorReplicationMin"));
+      return;
+    }
+    if (!configValid) {
+      setError(t("common.configuration.jsonInvalid"));
       return;
     }
     const cleanConfigs = configs
@@ -112,51 +102,25 @@ export default function CreateTopicView({
         </Field>
       </div>
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
+      <ConfigEditor
+        items={configs}
+        onChange={setConfigs}
+        allowAddRemove
+        dense
+        variant="plain"
+        emptyHint={t("createTopic.configExamples")}
+        onValidChange={setConfigValid}
+        headerLeft={
           <span className="text-xs font-medium text-vscode-fg">
             {t("createTopic.configurationOptional")}
           </span>
-          <Button variant="secondary" onClick={addConfig}>
-            {t("common.addWithPlus")}
-          </Button>
-        </div>
-        {configs.length === 0 ? (
-          <p className="text-vscode-desc text-xs m-0">
-            {t("createTopic.configExamples")}
-          </p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {configs.map((row, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <TextInput
-                  value={row.name}
-                  onChange={(e) => updateConfig(index, { name: e.target.value })}
-                  placeholder={t("common.key")}
-                  className="font-mono flex-1"
-                />
-                <TextInput
-                  value={row.value}
-                  onChange={(e) => updateConfig(index, { value: e.target.value })}
-                  placeholder={t("common.value")}
-                  className="font-mono flex-1"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeConfig(index)}
-                  className="text-vscode-desc hover:text-vscode-fg px-2"
-                  aria-label={t("common.remove")}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+        }
+      />
 
       <div className="flex items-center gap-2">
-        <Button type="submit">{t("common.create")}</Button>
+        <Button type="submit" disabled={!configValid}>
+          {t("common.create")}
+        </Button>
       </div>
     </form>
   );

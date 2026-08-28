@@ -326,3 +326,31 @@ export function ResizeHandle(
     />
   );
 }
+
+export function Switch({
+  checked,
+  onChange,
+  placeholder,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  placeholder?: string;
+}) {
+  return (
+    <label className="relative inline-flex h-5 w-10 cursor-pointer items-center">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="peer sr-only"
+      />
+      <span className="h-5 w-10 rounded-full bg-vscode-border-subtle transition-colors peer-checked:bg-vscode-focus-ring" />
+      <span className="absolute left-0.5 h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-5" />
+      {placeholder && (
+        <span className="absolute left-0.5 top-1/2 -translate-y-1/2 text-[10px] text-vscode-desc">
+          {placeholder}
+        </span>
+      )}
+    </label>
+  );
+}

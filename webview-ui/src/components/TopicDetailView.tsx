@@ -8,7 +8,8 @@ import type { SchemaVersionInfo, TopicSchemas } from "../../../shared/schema";
 import { SCHEMA_TYPE_LABEL } from "../../../shared/schema";
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
-import { Banner, Button, Card, MetaChip, TextInput, TypeBadge } from "./ui";
+import { Banner, Button, Card, MetaChip, TypeBadge } from "./ui";
+import { ConfigEditor, type ConfigEditorItem } from "./ConfigEditor";
 
 const SOURCE_LABEL_KEY: Record<TopicConfigEntry["source"], string> = {
   topic: "topic.configSource.topic",
@@ -44,10 +45,10 @@ export default function TopicDetailView({
   schema?: TopicSchemas;
 }) {
   const t = useT();
-  // Local edits to config values, keyed by config name.
   const [edits, setEdits] = useState<Record<string, string>>({});
-  const [configFilter, setConfigFilter] = useState("");
   const [overriddenOnly, setOverriddenOnly] = useState(false);
+  const [configValid, setConfigValid] = useState(true);
+
 
   const original = useMemo(() => {
     const map: Record<string, string> = {};
@@ -65,24 +66,33 @@ export default function TopicDetailView({
     [edits, original]
   );
 
-  const filteredConfigs = useMemo(() => {
+  const configItems: ConfigEditorItem[] = useMemo(() => {
     if (!detail) {
       return [];
     }
-    const q = configFilter.trim().toLowerCase();
-    return detail.configs.filter((c) => {
-      if (overriddenOnly && c.source === "default") {
-        return false;
-      }
-      if (q === "") {
-        return true;
-      }
-      return (
-        c.name.toLowerCase().includes(q) ||
-        (c.value ?? "").toLowerCase().includes(q)
-      );
+    const catalogNames = new Set(detail.configs.map((c) => c.name));
+    const catalog = detail.configs.map((c) => {
+      const value = edits[c.name] ?? c.value ?? "";
+      return {
+        name: c.name,
+        value,
+        readOnly: c.isReadOnly,
+        sensitive: c.isSensitive,
+        marked: c.source !== "default",
+        sourceLabel: t(SOURCE_LABEL_KEY[c.source]),
+        changed: value !== (original[c.name] ?? ""),
+      };
     });
-  }, [detail, configFilter, overriddenOnly]);
+    const extras = Object.entries(edits)
+      .filter(([name]) => !catalogNames.has(name))
+      .map(([name, value]) => ({ name, value, changed: true }));
+    return [...catalog, ...extras];
+  }, [detail, edits, original, t]);
+
+  useEffect(() => {
+    setEdits({});
+    setConfigValid(true);
+  }, [clusterId, topic]);
 
   // Resolve the topic's registry schema lazily once the topic detail is loaded.
   useEffect(() => {
@@ -113,7 +123,7 @@ export default function TopicDetailView({
   };
 
   const saveConfig = () => {
-    if (changes.length === 0) {
+    if (changes.length === 0 || !configValid) {
       return;
     }
     vscode.postMessage({
@@ -128,6 +138,19 @@ export default function TopicDetailView({
       command: "deleteTopic",
       payload: { clusterId, topic },
     });
+
+  const applyConfigItems = (next: ConfigEditorItem[]) => {
+    const nextEdits: Record<string, string> = {};
+    for (const item of next) {
+      if (!item.name) {
+        continue;
+      }
+      if (item.value !== (original[item.name] ?? "")) {
+        nextEdits[item.name] = item.value;
+      }
+    }
+    setEdits(nextEdits);
+  };
 
   const replicationFactor = detail.partitions[0]?.replicas.length ?? 0;
   const anyUnderReplicated = detail.partitions.some(
@@ -307,9 +330,26 @@ export default function TopicDetailView({
       <TopicSchemaSection schema={schema} />
 
       {/* Configuration */}
-      <section className="rounded-xl border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-vscode-border-subtle flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
+      <ConfigEditor
+        items={configItems}
+        onChange={applyConfigItems}
+        filterable
+        extraFilter={(item) => !overriddenOnly || Boolean(item.marked)}
+        exportOptions={{ enabled: true, filename: `${topic}-configuration` }}
+        markedTitle={t("topic.overridden")}
+        onValidChange={setConfigValid}
+        filterExtra={
+          <label className="flex items-center gap-2 text-xs text-vscode-desc whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={overriddenOnly}
+              onChange={(e) => setOverriddenOnly(e.target.checked)}
+            />
+            {t("topic.overriddenOnly")}
+          </label>
+        }
+        headerLeft={
+          <>
             <h2 className="text-sm font-semibold m-0 text-vscode-heading-fg">
               {t("topic.configuration")}
             </h2>
@@ -324,138 +364,33 @@ export default function TopicDetailView({
                 {overriddenCount} {t("topic.overridden")}
               </span>
             )}
-          </div>
-          <div className="flex items-center gap-2">
-            {changes.length > 0 && (
+          </>
+        }
+        headerRight={
+          <>
+            {changes.length > 0 && configValid && (
               <span className="text-xs text-vscode-desc">
                 {t("topic.changesCount", { count: changes.length })}
               </span>
             )}
-            <Button onClick={saveConfig} disabled={changes.length === 0}>
+            <Button
+              onClick={saveConfig}
+              disabled={changes.length === 0 || !configValid}
+            >
               {t("common.save")}
             </Button>
-          </div>
-        </div>
-
-        {/* Filter bar */}
-        <div className="px-4 py-2 border-b border-vscode-border-subtle flex items-center gap-3 flex-wrap">
-          <TextInput
-            value={configFilter}
-            onChange={(e) => setConfigFilter(e.target.value)}
-            placeholder={t("topic.searchConfig")}
-            className="flex-1 min-w-[160px] font-mono"
-          />
-          <label className="flex items-center gap-2 text-xs text-vscode-desc whitespace-nowrap">
-            <input
-              type="checkbox"
-              checked={overriddenOnly}
-              onChange={(e) => setOverriddenOnly(e.target.checked)}
-            />
-            {t("topic.overriddenOnly")}
-          </label>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="text-left text-vscode-desc bg-vscode-surface">
-                <th className="py-2 px-4 font-medium w-1/3">
-                  {t("common.key")}
-                </th>
-                <th className="py-2 px-4 font-medium">{t("common.value")}</th>
-                <th className="py-2 px-4 font-medium">{t("topic.source")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredConfigs.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={3}
-                    className="py-6 px-4 text-center text-vscode-desc text-sm"
-                  >
-                    {t("topic.noConfigMatch")}
-                  </td>
-                </tr>
-              ) : (
-                filteredConfigs.map((c) => {
-                  const value = edits[c.name] ?? c.value ?? "";
-                  const changed = value !== (original[c.name] ?? "");
-                  const overridden = c.source !== "default";
-                  return (
-                    <tr
-                      key={c.name}
-                      className="border-t border-vscode-border-subtle align-top hover:bg-vscode-surface-hover transition-colors"
-                    >
-                      <td className="py-2 px-4 font-mono break-all">
-                        <span className="flex items-center gap-1.5">
-                          {overridden && (
-                            <span
-                              className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
-                              style={{
-                                backgroundColor: "var(--vscode-charts-yellow)",
-                              }}
-                              title={t("topic.overridden")}
-                            />
-                          )}
-                          {c.name}
-                        </span>
-                        {c.isReadOnly && (
-                          <span className="ml-1 text-[10px] text-vscode-desc">
-                            {t("topic.readOnly")}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 px-4">
-                        {c.isReadOnly ? (
-                          <span className="font-mono break-all text-vscode-desc">
-                            {c.isSensitive ? "••••••" : c.value || "—"}
-                          </span>
-                        ) : (
-                          <TextInput
-                            value={value}
-                            className={`w-full font-mono ${
-                              changed ? "border-vscode-accent" : ""
-                            }`}
-                            onChange={(e) =>
-                              setEdits((prev) => ({
-                                ...prev,
-                                [c.name]: e.target.value,
-                              }))
-                            }
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 px-4 whitespace-nowrap">
-                        <span
-                          className="text-[10px] px-1.5 py-0.5 rounded"
-                          style={
-                            overridden
-                              ? {
-                                  backgroundColor:
-                                    "var(--vscode-badge-background)",
-                                  color: "var(--vscode-badge-foreground)",
-                                }
-                              : { color: "var(--vscode-descriptionForeground)" }
-                          }
-                        >
-                          {t(SOURCE_LABEL_KEY[c.source])}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-        {changes.length > 0 && (
-          <p className="text-[11px] text-vscode-desc m-0 px-4 py-2 border-t border-vscode-border-subtle">
-            {t("topic.changedKeysApplied", {
-              keys: changes.map((c) => c.name).join(", "),
-            })}
-          </p>
-        )}
-      </section>
+          </>
+        }
+        footer={
+          changes.length > 0 && configValid ? (
+            <p className="text-[11px] text-vscode-desc m-0 px-4 py-2 border-t border-vscode-border-subtle">
+              {t("topic.changedKeysApplied", {
+                keys: changes.map((c) => c.name).join(", "),
+              })}
+            </p>
+          ) : null
+        }
+      />
     </div>
   );
 }
