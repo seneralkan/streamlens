@@ -128,6 +128,7 @@
   "overview.role": "Rol",
   "overview.roleBroker": "broker",
   "overview.roleController": "denetleyici",
+  "overview.support": "Bana bir kahve ısmarla",
   "producer.addHeader": "Başlık ekle",
   "producer.autoModeHint": "Otomatik modda saniyede bir toplu kayıt üretilir; \"Durdur\" ile durdurun.",
   "producer.compression": "Sıkıştırma",

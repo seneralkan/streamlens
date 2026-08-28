@@ -1,5 +1,9 @@
 # StreamLens
 
+<p align="center">
+  <img src="resources/streamlens-mark.svg" width="96" alt="StreamLens logo" />
+</p>
+
 > Open source Kafka UI for VS Code — manage your clusters, topics, consumer
 > groups, and messages directly from VS Code without setting up a Docker image
 > or opening another IDE.
@@ -7,6 +11,34 @@
 StreamLens brings a comprehensive Kafka management experience natively to VS Code:
 a TreeView for quick navigation in the Activity Bar and modern React-based webview
 panels for rich details and message operations.
+
+<p align="center">
+  <a href="https://buymeacoffee.com/seneralkan">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
+  </a>
+</p>
+
+## How it works
+
+StreamLens runs entirely inside VS Code — no Docker image or separate IDE needed.
+
+1. **Add a cluster** — open the StreamLens view in the Activity Bar and add a
+   connection (bootstrap brokers + optional SASL/SSL). Credentials are stored in
+   VS Code `SecretStorage`, never in your settings or workspace.
+2. **Connect** — StreamLens connects with KafkaJS and shows cluster health,
+   brokers and the controller in the **Cluster Overview** panel.
+3. **Browse the tree** — the Activity Bar TreeView lists Topics, Consumer Groups,
+   Brokers and Schema Registry subjects. Each item's inline **+** opens a quick
+   action menu (create consumer/producer, delete, edit schema, …).
+4. **Operate** — open rich webview panels to browse topic partitions/configs,
+   produce messages (with schema support), consume in real time with
+   offset/timestamp seeking and filtering, and inspect/validate schemas.
+5. **Monitor & fix** — track consumer group lag with partition-ownership and
+   lag-by-offset visualizations, then reset offsets (earliest/latest/timestamp/
+   specific) with a preview and post-reset verification.
+
+Everything auto-refreshes on an interval (configurable) so new topics, groups
+and schemas surface without manual reloads.
 
 ## Features (Roadmap)
 
@@ -64,6 +96,11 @@ or click the StreamLens icon in the Activity Bar.
 
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## Support
+
+If StreamLens saves you a Docker image or an IDE switch, consider supporting the
+project: [☕ Buy Me a Coffee](https://buymeacoffee.com/seneralkan).
 
 ## License
 
