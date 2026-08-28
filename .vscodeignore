@@ -2,6 +2,9 @@
 .github/**
 src/**
 shared/**
+test/**
+docker-compose.yml
+vitest.config.ts
 webview-ui/src/**
 webview-ui/public/**
 webview-ui/index.html
