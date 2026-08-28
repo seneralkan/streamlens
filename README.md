@@ -91,6 +91,25 @@ or click the StreamLens icon in the Activity Bar.
 | `npm run watch` | Builds the extension host in watch mode |
 | `npm run lint` | Runs ESLint |
 | `npm run format` | Formats with Prettier |
+| `npm test` / `npm run test:e2e` | Runs the `src/` integration tests (needs the Docker stack, see below) |
+| `npm run test:webview` | Runs the webview UI component tests (jsdom) |
+
+## Testing
+
+The webview component tests run in jsdom and need no services:
+
+```bash
+npm run test:webview
+```
+
+The `src/` integration (e2e) tests exercise the Kafka + Schema Registry service
+layer against real containers. Bring up the bundled stack first:
+
+```bash
+docker compose up -d      # Kafka on localhost:9092, Schema Registry on :8081
+npm run test:e2e          # run the integration tests
+docker compose down -v    # stop and wipe state
+```
 
 ## Contributing
 

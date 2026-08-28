@@ -420,6 +420,10 @@
     "check": "npm run lint && npm run compile && npm run build",
     "compile": "tsc -p ./ --noEmit",
     "lint": "eslint src shared --ext ts",
+    "test": "vitest run",
+    "test:e2e": "vitest run",
+    "test:watch": "vitest",
+    "test:webview": "npm --prefix webview-ui run test",
     "format": "prettier --write \"src/**/*.ts\" \"shared/**/*.ts\"",
     "install:all": "npm install && npm --prefix webview-ui install",
     "package": "vsce package"
@@ -432,7 +436,8 @@
     "esbuild": "^0.20.2",
     "eslint": "^8.57.0",
     "prettier": "^3.2.5",
-    "typescript": "^5.4.3"
+    "typescript": "^5.4.3",
+    "vitest": "^2.1.9"
   },
   "dependencies": {
     "avsc": "^5.7.9",
