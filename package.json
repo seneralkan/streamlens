@@ -420,23 +420,30 @@
     "check": "npm run lint && npm run compile && npm run build",
     "compile": "tsc -p ./ --noEmit",
     "lint": "eslint src shared --ext ts",
+    "test": "vitest run",
+    "test:e2e": "vitest run",
+    "test:watch": "vitest",
+    "test:webview": "npm --prefix webview-ui run test",
     "format": "prettier --write \"src/**/*.ts\" \"shared/**/*.ts\"",
     "install:all": "npm install && npm --prefix webview-ui install",
     "package": "vsce package"
   },
   "devDependencies": {
     "@types/node": "^20.11.30",
+    "@types/snappyjs": "^0.7.1",
     "@types/vscode": "^1.85.0",
-    "@typescript-eslint/eslint-plugin": "^7.4.0",
-    "@typescript-eslint/parser": "^7.4.0",
+    "@typescript-eslint/eslint-plugin": "^8.68.0",
+    "@typescript-eslint/parser": "^8.68.0",
     "esbuild": "^0.20.2",
     "eslint": "^8.57.0",
     "prettier": "^3.2.5",
-    "typescript": "^5.4.3"
+    "typescript": "^5.4.3",
+    "vitest": "^2.1.9"
   },
   "dependencies": {
     "avsc": "^5.7.9",
     "kafkajs": "^2.2.4",
-    "protobufjs": "^7.6.5"
+    "protobufjs": "^7.6.5",
+    "snappyjs": "^0.7.0"
   }
 }

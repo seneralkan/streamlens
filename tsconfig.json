@@ -16,6 +16,6 @@
     "noUnusedParameters": true,
     "noImplicitReturns": true
   },
-  "include": ["src/**/*.ts", "shared/**/*.ts"],
+  "include": ["src/**/*.ts", "shared/**/*.ts", "test/**/*.ts"],
   "exclude": ["node_modules", "webview-ui", "dist"]
 }

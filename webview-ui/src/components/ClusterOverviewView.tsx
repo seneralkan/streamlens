@@ -212,6 +212,22 @@ export default function ClusterOverviewView({
           </table>
         )}
       </section>
+
+      <footer className="flex items-center justify-center pt-1">
+        <a
+          href="https://buymeacoffee.com/seneralkan"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full border no-underline transition-colors"
+          style={{
+            borderColor: "var(--vscode-charts-yellow)",
+            color: "var(--vscode-charts-yellow)",
+          }}
+        >
+          <span aria-hidden="true">☕</span>
+          {t("overview.support")}
+        </a>
+      </footer>
     </div>
   );
 }

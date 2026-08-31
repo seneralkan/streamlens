@@ -50,6 +50,19 @@ export default function Welcome({ version }: { version: string }) {
         {t("welcome.addCluster")}
       </Button>
       <span className="text-vscode-desc text-[11px]">v{version}</span>
+      <a
+        href="https://buymeacoffee.com/seneralkan"
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full border no-underline transition-colors mt-2"
+        style={{
+          borderColor: "var(--vscode-charts-yellow)",
+          color: "var(--vscode-charts-yellow)",
+        }}
+      >
+        <span aria-hidden="true">☕</span>
+        {t("overview.support")}
+      </a>
     </div>
   );
 }

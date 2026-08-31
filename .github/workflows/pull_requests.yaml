@@ -1,0 +1,74 @@
+name: Pull Requests
+
+# Runs lint, type-check, build and both test suites for every pull request
+# targeting main. The webview component tests run in jsdom; the `src/`
+# integration tests run against a Kafka + Schema Registry stack started from
+# docker-compose.yml.
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  lint-build:
+    name: Lint, type-check, build & webview tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            webview-ui/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix webview-ui ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run compile
+
+      - name: Build (webview + extension host)
+        run: npm run build
+
+      - name: Webview component tests
+        run: npm run test:webview
+
+  e2e:
+    name: src integration tests (Kafka + Schema Registry)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start Kafka + Schema Registry
+        run: docker compose up -d --wait
+
+      - name: Run integration tests
+        run: npm run test:e2e
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --tail=200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
