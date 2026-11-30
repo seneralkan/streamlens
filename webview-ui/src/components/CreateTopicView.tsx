@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { TopicActionResult } from "../../../shared/topic";
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
-import { Banner, Button, Field, TextInput } from "./ui";
+import { Banner, Button, Field, Icon, IconButton, TextInput } from "./ui";
 
 interface ConfigRow {
   name: string;
@@ -67,97 +67,109 @@ export default function CreateTopicView({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5 max-w-2xl">
-      <header className="border-b border-vscode-border pb-4">
-        <h1 className="text-xl font-semibold m-0">{t("createTopic.title")}</h1>
-        <p className="text-vscode-desc text-sm m-0 mt-1">
-          {t("createTopic.subtitle")}
-        </p>
-      </header>
-
-      {(error || result) && (
-        <Banner ok={!error && !!result?.ok}>
-          {error ?? result?.message}
-        </Banner>
-      )}
-
-      <Field label={t("createTopic.topicName")}>
-        <TextInput
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t("createTopic.topicNamePlaceholder")}
-          className="font-mono"
-        />
-      </Field>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Field label={t("createTopic.partitionCount")}>
-          <TextInput
-            type="number"
-            min={1}
-            value={numPartitions}
-            onChange={(e) => setNumPartitions(Number(e.target.value))}
-          />
-        </Field>
-        <Field
-          label={t("createTopic.replicationFactor")}
-          hint={t("createTopic.replicationHint")}
-        >
-          <TextInput
-            type="number"
-            min={1}
-            value={replicationFactor}
-            onChange={(e) => setReplicationFactor(Number(e.target.value))}
-          />
-        </Field>
-      </div>
-
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-vscode-fg">
-            {t("createTopic.configurationOptional")}
+    <div className="h-full overflow-y-auto">
+      <form
+        onSubmit={submit}
+        className="max-w-[640px] px-5 py-6 flex flex-col"
+        noValidate
+      >
+        <header className="flex flex-col gap-1 pb-4">
+          <span className="sl-eyebrow">
+            <Icon name="symbol-event" />
+            {t("topic.kind")}
           </span>
-          <Button variant="secondary" onClick={addConfig}>
-            {t("common.addWithPlus")}
-          </Button>
-        </div>
-        {configs.length === 0 ? (
-          <p className="text-vscode-desc text-xs m-0">
-            {t("createTopic.configExamples")}
-          </p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {configs.map((row, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <TextInput
-                  value={row.name}
-                  onChange={(e) => updateConfig(index, { name: e.target.value })}
-                  placeholder={t("common.key")}
-                  className="font-mono flex-1"
-                />
-                <TextInput
-                  value={row.value}
-                  onChange={(e) => updateConfig(index, { value: e.target.value })}
-                  placeholder={t("common.value")}
-                  className="font-mono flex-1"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeConfig(index)}
-                  className="text-vscode-desc hover:text-vscode-fg px-2"
-                  aria-label={t("common.remove")}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+          <h1 className="sl-title">{t("createTopic.title")}</h1>
+          <p className="m-0 text-vscode-desc">{t("createTopic.subtitle")}</p>
+        </header>
 
-      <div className="flex items-center gap-2">
-        <Button type="submit">{t("common.create")}</Button>
-      </div>
-    </form>
+        <section className="sl-form-group">
+          <Field label={t("createTopic.topicName")}>
+            <TextInput
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t("createTopic.topicNamePlaceholder")}
+              className={`sl-mono ${error && !name.trim() ? "sl-input--invalid" : ""}`}
+              autoFocus
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-4 max-w-[420px]">
+            <Field label={t("createTopic.partitionCount")}>
+              <TextInput
+                type="number"
+                min={1}
+                value={numPartitions}
+                onChange={(e) => setNumPartitions(Number(e.target.value))}
+              />
+            </Field>
+            <Field label={t("createTopic.replicationFactor")}>
+              <TextInput
+                type="number"
+                min={1}
+                value={replicationFactor}
+                onChange={(e) => setReplicationFactor(Number(e.target.value))}
+              />
+            </Field>
+          </div>
+          <span className="sl-field-hint -mt-2">
+            {t("createTopic.replicationHint")}
+          </span>
+        </section>
+
+        <section className="sl-form-group">
+          <div className="flex flex-col gap-1">
+            <h2 className="sl-h2">{t("createTopic.configurationOptional")}</h2>
+            <span className="sl-field-hint">
+              {t("createTopic.configExamples")}
+            </span>
+          </div>
+          {configs.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {configs.map((row, index) => (
+                <div key={index} className="flex items-center gap-1.5">
+                  <TextInput
+                    value={row.name}
+                    onChange={(e) =>
+                      updateConfig(index, { name: e.target.value })
+                    }
+                    placeholder="retention.ms"
+                    aria-label={t("common.key")}
+                    className="sl-mono flex-1"
+                  />
+                  <TextInput
+                    value={row.value}
+                    onChange={(e) =>
+                      updateConfig(index, { value: e.target.value })
+                    }
+                    placeholder={t("common.value")}
+                    aria-label={t("common.value")}
+                    className="sl-mono flex-1"
+                  />
+                  <IconButton
+                    icon="close"
+                    label={t("common.remove")}
+                    onClick={() => removeConfig(index)}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          <button type="button" className="sl-link self-start" onClick={addConfig}>
+            <Icon name="add" />
+            {t("createTopic.addConfig")}
+          </button>
+        </section>
+
+        <div className="flex flex-col gap-3 pt-4 border-t border-vscode-border-subtle">
+          {(error || result) && (
+            <Banner ok={!error && !!result?.ok}>
+              {error ?? result?.message}
+            </Banner>
+          )}
+          <div>
+            <Button type="submit">{t("common.create")}</Button>
+          </div>
+        </div>
+      </form>
+    </div>
   );
 }

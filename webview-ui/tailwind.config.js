@@ -1,6 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  // Design-system classes are partly composed at runtime (e.g. `sl-dot--${tone}`),
+  // so keep every `.sl-*` rule from index.css.
+  safelist: [{ pattern: /^sl-/ }],
   theme: {
     extend: {
       // Bridge Tailwind color tokens to VS Code theme CSS variables so the UI
@@ -45,6 +48,7 @@ export default {
       },
       fontFamily: {
         vscode: "var(--vscode-font-family)",
+        mono: "var(--vscode-editor-font-family, ui-monospace, Menlo, monospace)",
       },
     },
   },

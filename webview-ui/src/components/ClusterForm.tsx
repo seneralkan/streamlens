@@ -9,7 +9,16 @@ import type {
 } from "../../../shared/connection";
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
-import { Button, Field, Section, Select, TextArea, TextInput } from "./ui";
+import {
+  Banner,
+  Button,
+  Checkbox,
+  Field,
+  Icon,
+  Select,
+  TextArea,
+  TextInput,
+} from "./ui";
 
 const EMPTY_FORM: ClusterFormData = {
   name: "",
@@ -61,18 +70,22 @@ export default function ClusterForm({
     form.securityProtocol === "SSL" || form.securityProtocol === "SASL_SSL";
 
   return (
-    <div className="flex flex-col gap-4 max-w-2xl">
-      <header className="pb-1">
-        <h1 className="text-xl font-semibold m-0">
-          {mode === "add" ? t("clusterForm.titleAdd") : t("clusterForm.titleEdit")}
-        </h1>
-        <p className="text-vscode-desc text-xs m-0 mt-1">
-          {t("clusterForm.subtitle")}
-        </p>
-      </header>
+    <div className="h-full overflow-y-auto">
+      <div className="max-w-[640px] px-5 py-6 flex flex-col">
+        <header className="flex flex-col gap-1 pb-4">
+          <span className="sl-eyebrow">
+            <Icon name="plug" />
+            {t("overview.kind")}
+          </span>
+          <h1 className="sl-title">
+            {mode === "add"
+              ? t("clusterForm.titleAdd")
+              : t("clusterForm.titleEdit")}
+          </h1>
+          <p className="m-0 text-vscode-desc">{t("clusterForm.subtitle")}</p>
+        </header>
 
-      <Section title={t("clusterForm.sectionConnection")}>
-        <div className="flex flex-col gap-4">
+        <FormGroup title={t("clusterForm.sectionConnection")}>
           <Field label={t("clusterForm.clusterName")}>
             <TextInput
               value={form.name}
@@ -80,7 +93,6 @@ export default function ClusterForm({
               onChange={(e) => update("name", e.target.value)}
             />
           </Field>
-
           <Field
             label={t("clusterForm.brokerAddresses")}
             hint={t("clusterForm.commaSeparated")}
@@ -89,15 +101,16 @@ export default function ClusterForm({
               value={form.brokers}
               placeholder="localhost:9092, localhost:9093"
               onChange={(e) => update("brokers", e.target.value)}
+              className="sl-mono"
             />
           </Field>
-
           <Field label={t("clusterForm.securityProtocol")}>
             <Select
               value={form.securityProtocol}
               onChange={(e) =>
                 update("securityProtocol", e.target.value as SecurityProtocol)
               }
+              className="max-w-[240px]"
             >
               {PROTOCOLS.map((p) => (
                 <option key={p} value={p}>
@@ -106,12 +119,10 @@ export default function ClusterForm({
               ))}
             </Select>
           </Field>
-        </div>
-      </Section>
+        </FormGroup>
 
-      {usesSasl && (
-        <Section title={t("clusterForm.sectionAuth")}>
-          <div className="grid grid-cols-2 gap-4">
+        {usesSasl && (
+          <FormGroup title={t("clusterForm.sectionAuth")}>
             <Field label={t("clusterForm.saslMechanism")}>
               <Select
                 value={form.saslMechanism ?? ""}
@@ -121,6 +132,7 @@ export default function ClusterForm({
                     (e.target.value || undefined) as SaslMechanism | undefined
                   )
                 }
+                className="max-w-[240px]"
               >
                 <option value="">{t("common.selectEllipsis")}</option>
                 {MECHANISMS.map((m) => (
@@ -130,134 +142,128 @@ export default function ClusterForm({
                 ))}
               </Select>
             </Field>
-            <Field label={t("clusterForm.username")}>
-              <TextInput
-                value={form.saslUsername ?? ""}
-                onChange={(e) => update("saslUsername", e.target.value)}
-              />
-            </Field>
-            <Field
-              label={t("clusterForm.password")}
-              hint={
-                mode === "edit"
-                  ? t("clusterForm.passwordEditHint")
-                  : undefined
-              }
-            >
-              <TextInput
-                type="password"
-                value={form.saslPassword ?? ""}
-                onChange={(e) => update("saslPassword", e.target.value)}
-              />
-            </Field>
-          </div>
-        </Section>
-      )}
-
-      {usesSsl && (
-        <Section title={t("clusterForm.sectionTls")} resizable>
-          <div className="flex flex-col gap-4">
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={form.sslRejectUnauthorized ?? true}
-                onChange={(e) =>
-                  update("sslRejectUnauthorized", e.target.checked)
+            <div className="grid grid-cols-2 gap-4 items-end">
+              <Field label={t("clusterForm.username")}>
+                <TextInput
+                  value={form.saslUsername ?? ""}
+                  onChange={(e) => update("saslUsername", e.target.value)}
+                />
+              </Field>
+              <Field
+                label={t("clusterForm.password")}
+                hint={
+                  mode === "edit"
+                    ? t("clusterForm.passwordEditHint")
+                    : undefined
                 }
-              />
-              {t("clusterForm.certificateValidation")}
-            </label>
+              >
+                <TextInput
+                  type="password"
+                  value={form.saslPassword ?? ""}
+                  onChange={(e) => update("saslPassword", e.target.value)}
+                />
+              </Field>
+            </div>
+          </FormGroup>
+        )}
+
+        {usesSsl && (
+          <FormGroup title={t("clusterForm.sectionTls")}>
+            <Checkbox
+              checked={form.sslRejectUnauthorized ?? true}
+              onChange={(v) => update("sslRejectUnauthorized", v)}
+              label={t("clusterForm.certificateValidation")}
+            />
             <Field
               label={t("clusterForm.caCertificate")}
               hint={t("common.optional")}
             >
               <TextArea
-                rows={2}
+                rows={3}
                 value={form.sslCa ?? ""}
+                placeholder="-----BEGIN CERTIFICATE-----"
                 onChange={(e) => update("sslCa", e.target.value)}
               />
             </Field>
-            <div className="grid grid-cols-2 gap-4">
-              <Field
-                label={t("clusterForm.clientCertificate")}
-                hint={t("common.optional")}
-              >
-                <TextArea
-                  rows={2}
-                  value={form.sslCert ?? ""}
-                  onChange={(e) => update("sslCert", e.target.value)}
-                />
-              </Field>
-              <Field
-                label={t("clusterForm.clientKey")}
-                hint={t("common.optional")}
-              >
-                <TextArea
-                  rows={2}
-                  value={form.sslKey ?? ""}
-                  onChange={(e) => update("sslKey", e.target.value)}
-                />
-              </Field>
-            </div>
+            <Field
+              label={t("clusterForm.clientCertificate")}
+              hint={t("common.optional")}
+            >
+              <TextArea
+                rows={3}
+                value={form.sslCert ?? ""}
+                onChange={(e) => update("sslCert", e.target.value)}
+              />
+            </Field>
+            <Field
+              label={t("clusterForm.clientKey")}
+              hint={t("common.optional")}
+            >
+              <TextArea
+                rows={3}
+                value={form.sslKey ?? ""}
+                onChange={(e) => update("sslKey", e.target.value)}
+              />
+            </Field>
+          </FormGroup>
+        )}
+
+        <FormGroup title={t("clusterForm.sectionSchema")}>
+          <Field
+            label={t("clusterForm.schemaRegistryUrl")}
+            hint={t("clusterForm.schemaRegistryHint")}
+          >
+            <TextInput
+              value={form.schemaRegistryUrl ?? ""}
+              placeholder="http://localhost:8081"
+              onChange={(e) => update("schemaRegistryUrl", e.target.value)}
+              className="sl-mono"
+            />
+          </Field>
+        </FormGroup>
+
+        <div className="flex flex-col gap-3 pt-4 border-t border-vscode-border-subtle">
+          {testResult && (
+            <Banner ok={testResult.ok}>{testResult.message}</Banner>
+          )}
+          {saveResult && !saveResult.ok && (
+            <Banner ok={false}>{saveResult.message}</Banner>
+          )}
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={() =>
+                vscode.postMessage({ command: "saveCluster", payload: form })
+              }
+            >
+              {t("common.save")}
+            </Button>
+            <Button
+              variant="secondary"
+              icon="plug"
+              onClick={() =>
+                vscode.postMessage({ command: "testConnection", payload: form })
+              }
+            >
+              {t("clusterForm.testConnection")}
+            </Button>
           </div>
-        </Section>
-      )}
-
-      <Section title={t("clusterForm.sectionSchema")} defaultOpen={false}>
-        <Field
-          label={t("clusterForm.schemaRegistryUrl")}
-          hint={t("common.optional")}
-        >
-          <TextInput
-            value={form.schemaRegistryUrl ?? ""}
-            placeholder="http://localhost:8081"
-            onChange={(e) => update("schemaRegistryUrl", e.target.value)}
-          />
-        </Field>
-      </Section>
-
-      {testResult && (
-        <ResultBanner ok={testResult.ok} message={testResult.message} />
-      )}
-      {saveResult && !saveResult.ok && (
-        <ResultBanner ok={false} message={saveResult.message} />
-      )}
-
-      <div className="flex items-center gap-2 justify-end border-t border-vscode-border-subtle pt-4">
-        <Button
-          variant="secondary"
-          onClick={() =>
-            vscode.postMessage({ command: "testConnection", payload: form })
-          }
-        >
-          {t("clusterForm.testConnection")}
-        </Button>
-        <Button
-          onClick={() =>
-            vscode.postMessage({ command: "saveCluster", payload: form })
-          }
-        >
-          {t("common.save")}
-        </Button>
+        </div>
       </div>
     </div>
   );
 }
 
-function ResultBanner({ ok, message }: { ok: boolean; message: string }) {
+function FormGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div
-      className="text-sm rounded px-3 py-2 border"
-      style={{
-        borderColor: ok
-          ? "var(--vscode-charts-green)"
-          : "var(--vscode-errorForeground)",
-        color: ok
-          ? "var(--vscode-charts-green)"
-          : "var(--vscode-errorForeground)",
-      }}
-    >
-      {message}
-    </div>
+    <section className="sl-form-group">
+      <h2 className="sl-h2">{title}</h2>
+      {children}
+    </section>
   );
 }

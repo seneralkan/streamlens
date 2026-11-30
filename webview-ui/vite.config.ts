@@ -5,6 +5,9 @@ import react from "@vitejs/plugin-react";
 // URIs (assets/index.js, assets/index.css) regardless of content hashing.
 export default defineConfig({
   plugins: [react()],
+  // Relative asset URLs: the codicon font is referenced from index.css and must
+  // resolve next to it under the webview's vscode-resource origin.
+  base: "./",
   build: {
     outDir: "dist",
     emptyOutDir: true,

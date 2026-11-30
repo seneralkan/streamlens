@@ -131,7 +131,9 @@ export type WebviewToHostMessage =
       };
     }
   | { command: "requestClusterTopics"; payload: { clusterId: string } }
-  | { command: "showError"; payload: { message: string } };
+  | { command: "showError"; payload: { message: string } }
+  /** Opens (or reveals) the editor tab that owns a route, e.g. a consumer. */
+  | { command: "openView"; payload: WebviewRoute };
 
 /** Messages sent from the extension host to the webview. */
 export type HostToWebviewMessage =

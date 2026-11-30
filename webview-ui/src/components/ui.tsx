@@ -1,66 +1,152 @@
 /**
- * Small, theme-aware primitives shared across screens. Colors come from the
- * VS Code CSS variables bridged in tailwind.config.js.
+ * Native-feeling building blocks shared by every StreamLens screen. Visual
+ * rules live in index.css (`.sl-*` classes); these components only provide
+ * structure, accessibility and behavior. Icons are VS Code codicons.
  */
 import type { ReactNode } from "react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ConnectionStatus } from "../../../shared/cluster";
 import { useT } from "../i18n";
+
+const cx = (...parts: (string | false | null | undefined)[]) =>
+  parts.filter(Boolean).join(" ");
+
+/* ── Icons & buttons ──────────────────────────────────────────────────── */
+
+export function Icon({
+  name,
+  className,
+  spin,
+  style,
+}: {
+  name: string;
+  className?: string;
+  spin?: boolean;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <i
+      aria-hidden="true"
+      style={style}
+      className={cx(
+        "codicon",
+        `codicon-${name}`,
+        spin && "codicon-modifier-spin",
+        className
+      )}
+    />
+  );
+}
 
 export function Button({
   children,
   onClick,
   variant = "primary",
+  icon,
   disabled,
   type = "button",
+  title,
+  className,
 }: {
   children: ReactNode;
   onClick?: () => void;
   variant?: "primary" | "secondary";
+  icon?: string;
   disabled?: boolean;
   type?: "button" | "submit";
+  title?: string;
+  className?: string;
 }) {
-  const base =
-    "rounded px-4 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
-  const styles =
-    variant === "primary"
-      ? "bg-vscode-btn-bg text-vscode-btn-fg hover:bg-vscode-btn-hover"
-      : "bg-transparent text-vscode-fg border border-vscode-border hover:bg-vscode-list-hover";
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`${base} ${styles}`}
+      title={title}
+      className={cx("sl-btn", `sl-btn--${variant}`, className)}
     >
+      {icon && <Icon name={icon} />}
       {children}
     </button>
   );
 }
 
+/** A 24px toolbar action. `label` is the accessible name and tooltip. */
+export function IconButton({
+  icon,
+  label,
+  onClick,
+  disabled,
+  pressed,
+  spin,
+}: {
+  icon: string;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+  spin?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="sl-icon-btn"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+    >
+      <Icon name={icon} spin={spin} />
+    </button>
+  );
+}
+
+export function ToolbarSeparator() {
+  return <span className="sl-toolbar-sep" aria-hidden="true" />;
+}
+
+/* ── Form controls ────────────────────────────────────────────────────── */
+
+/** Settings-editor style field: label, optional description, then control. */
 export function Field({
   label,
   children,
   hint,
+  className,
 }: {
   label: string;
   children: ReactNode;
   hint?: string;
+  className?: string;
 }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-vscode-fg">{label}</span>
+    <label className={cx("sl-field", className)}>
+      <span className="sl-field-label">{label}</span>
+      {hint && <span className="sl-field-hint">{hint}</span>}
       {children}
-      {hint && <span className="text-[11px] text-vscode-desc">{hint}</span>}
     </label>
   );
 }
 
-const inputClass =
-  "bg-vscode-input-bg text-vscode-input-fg border border-vscode-input-border rounded px-3 py-1.5 text-sm outline-none transition-colors focus:border-vscode-focus-ring focus:ring-1 focus:ring-vscode-focus-ring";
+/** Compact sidebar field: small muted label above the control. */
+export function MiniField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex flex-col gap-1 min-w-0">
+      <span className="text-xs text-vscode-desc break-all">{label}</span>
+      {children}
+    </label>
+  );
+}
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`${inputClass} ${props.className ?? ""}`} />;
+  return <input {...props} className={cx("sl-input", props.className)} />;
 }
 
 export function TextArea(
@@ -68,261 +154,508 @@ export function TextArea(
 ) {
   return (
     <textarea
+      spellCheck={false}
       {...props}
-      className={`${inputClass} font-mono resize-y ${props.className ?? ""}`}
+      className={cx("sl-input", props.className)}
     />
   );
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select {...props} className={`${inputClass} ${props.className ?? ""}`} />
-  );
+  return <select {...props} className={cx("sl-input", props.className)} />;
 }
 
-const STATUS_META: Record<ConnectionStatus, { labelKey: string; color: string }> =
-  {
-    connected: { labelKey: "status.connected", color: "var(--vscode-charts-green)" },
-    connecting: { labelKey: "status.connecting", color: "var(--vscode-charts-yellow)" },
-    disconnected: {
-      labelKey: "status.disconnected",
-      color: "var(--vscode-descriptionForeground)",
-    },
-    error: { labelKey: "status.error", color: "var(--vscode-errorForeground)" },
-  };
-
-export function StatusBadge({ status }: { status: ConnectionStatus }) {
-  const t = useT();
-  const meta = STATUS_META[status];
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full border"
-      style={{ borderColor: meta.color, color: meta.color }}
-    >
-      <span
-        className="w-1.5 h-1.5 rounded-full"
-        style={{ backgroundColor: meta.color }}
-      />
-      {t(meta.labelKey)}
-    </span>
-  );
-}
-
-export function Card({
-  title,
+export function SearchInput({
   value,
-  icon,
-  accent,
+  onChange,
+  placeholder,
+  label,
+  className,
+  mono,
 }: {
-  title: string;
-  value: ReactNode;
-  icon?: ReactNode;
-  accent?: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  label?: string;
+  className?: string;
+  mono?: boolean;
 }) {
   return (
-    <div className="relative overflow-hidden border border-vscode-border-strong bg-vscode-surface-raised rounded-lg p-4 flex flex-col gap-1.5">
-      {accent && (
-        <span
-          className="absolute left-0 top-0 h-full w-1"
-          style={{ backgroundColor: accent }}
-        />
-      )}
-      <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-vscode-desc font-medium">
-        {icon && <span className="opacity-80">{icon}</span>}
-        {title}
-      </span>
-      <span className="text-lg font-semibold text-vscode-heading-fg break-all leading-tight">
-        {value}
-      </span>
+    <div className={cx("sl-search", className)}>
+      <Icon name="filter" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={label ?? placeholder}
+        className={cx("sl-input", mono && "sl-mono")}
+      />
     </div>
   );
 }
 
-/** A compact key/value metadata chip used in detail headers. */
-export function MetaChip({
+export function Checkbox({
+  checked,
+  onChange,
   label,
-  value,
+  disabled,
 }: {
-  label: string;
-  value: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: ReactNode;
+  disabled?: boolean;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-mono bg-vscode-badge-bg text-vscode-badge-fg">
-      <span className="opacity-70">{label}</span>
-      <span className="font-semibold">{value}</span>
+    <label className="sl-check">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  disabled,
+  label,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  label?: string;
+}) {
+  return (
+    <div className="sl-segmented" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          disabled={disabled}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ── Status ───────────────────────────────────────────────────────────── */
+
+export type Tone = "ok" | "warn" | "error" | "idle" | "live";
+
+export function StatusDot({ tone, label }: { tone: Tone; label: string }) {
+  return (
+    <span className="sl-status">
+      <span className={cx("sl-dot", tone !== "idle" && `sl-dot--${tone}`)} />
+      {label}
     </span>
   );
 }
 
-/** A small uppercase pill for format/type tags (e.g. STRING, JSON). */
-export function TypeBadge({ children }: { children: ReactNode }) {
+const CONNECTION_TONE: Record<ConnectionStatus, Tone> = {
+  connected: "ok",
+  connecting: "warn",
+  disconnected: "idle",
+  error: "error",
+};
+
+export function StatusBadge({ status }: { status: ConnectionStatus }) {
+  const t = useT();
   return (
-    <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-vscode-badge-bg text-vscode-badge-fg">
+    <StatusDot tone={CONNECTION_TONE[status]} label={t(`status.${status}`)} />
+  );
+}
+
+export function Tag({ children }: { children: ReactNode }) {
+  return <span className="sl-tag">{children}</span>;
+}
+
+/** Kept for call sites that label a data format (STRING, JSON, AVRO…). */
+export const TypeBadge = Tag;
+
+export function Badge({ children }: { children: ReactNode }) {
+  return <span className="sl-badge">{children}</span>;
+}
+
+/* ── Page structure ───────────────────────────────────────────────────── */
+
+/**
+ * Header for document screens: a small kind label, the entity name, its
+ * status, and the page's actions; `children` renders below (usually
+ * {@link Properties}).
+ */
+export function PageHeader({
+  icon,
+  kind,
+  title,
+  mono,
+  status,
+  actions,
+  children,
+}: {
+  icon: string;
+  kind: string;
+  title: string;
+  mono?: boolean;
+  status?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="sl-header">
+      <div className="sl-header-row">
+        <div className="min-w-0">
+          <span className="sl-eyebrow">
+            <Icon name={icon} />
+            {kind}
+          </span>
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className={cx("sl-title", mono && "sl-mono")} title={title}>
+              {title}
+            </h1>
+            {status}
+          </div>
+        </div>
+        {actions && (
+          <div className="flex items-center gap-1.5 shrink-0 pt-1">
+            {actions}
+          </div>
+        )}
+      </div>
       {children}
-    </span>
+    </header>
+  );
+}
+
+export function Properties({
+  items,
+}: {
+  items: ({ label: string; value: ReactNode; mono?: boolean } | false)[];
+}) {
+  return (
+    <dl className="sl-props">
+      {items.filter(Boolean).map((item) => {
+        const { label, value, mono } = item as {
+          label: string;
+          value: ReactNode;
+          mono?: boolean;
+        };
+        return (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className={mono ? "sl-mono" : undefined}>{value}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+export function Tabs<T extends string>({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: { id: T; label: string; count?: number }[];
+  active: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="sl-tabs" role="tablist">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={tab.id === active}
+          className="sl-tab"
+          onClick={() => onChange(tab.id)}
+        >
+          {tab.label}
+          {tab.count != null && <Badge>{tab.count}</Badge>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A collapsible sidebar pane, styled like the workbench's view sections. */
+export function Pane({
+  title,
+  children,
+  defaultOpen = true,
+  actions,
+}: {
+  title: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+  actions?: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="sl-pane">
+      <div className="flex items-center">
+        <button
+          type="button"
+          className="sl-pane-header"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Icon name={open ? "chevron-down" : "chevron-right"} />
+          <span className="truncate">{title}</span>
+        </button>
+        {actions && open && (
+          <div className="flex items-center pr-2 shrink-0">{actions}</div>
+        )}
+      </div>
+      {open && <div className="sl-pane-body">{children}</div>}
+    </section>
+  );
+}
+
+/** A titled block inside a document page. */
+export function Section({
+  title,
+  count,
+  actions,
+  children,
+  className,
+}: {
+  title: string;
+  count?: number;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cx("flex flex-col gap-2 min-w-0", className)}>
+      <div className="flex items-center justify-between gap-3 min-h-[24px]">
+        <h2 className="sl-h2 flex items-center gap-2">
+          {title}
+          {count != null && <Badge>{count}</Badge>}
+        </h2>
+        {actions && <div className="flex items-center gap-1">{actions}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/* ── Feedback ─────────────────────────────────────────────────────────── */
+
+const NOTICE_ICON = {
+  error: "error",
+  warning: "warning",
+  success: "pass",
+  info: "info",
+} as const;
+
+export function Notice({
+  tone,
+  title,
+  children,
+  onDismiss,
+}: {
+  tone: keyof typeof NOTICE_ICON;
+  title?: string;
+  children?: ReactNode;
+  onDismiss?: () => void;
+}) {
+  const t = useT();
+  return (
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={`sl-notice sl-notice--${tone}`}
+    >
+      <Icon name={NOTICE_ICON[tone]} />
+      <div className="flex-1 min-w-0 flex flex-col gap-0.5 break-words">
+        {title && <span className="font-semibold">{title}</span>}
+        {children && <div className="whitespace-pre-wrap">{children}</div>}
+      </div>
+      {onDismiss && (
+        <button
+          type="button"
+          className="sl-icon-btn -my-1 -mr-1"
+          aria-label={t("common.dismiss")}
+          title={t("common.dismiss")}
+          onClick={onDismiss}
+        >
+          <Icon name="close" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Success/failure result of an action. */
+export function Banner({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return <Notice tone={ok ? "success" : "error"}>{children}</Notice>;
+}
+
+export function Loading({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2 text-vscode-desc p-5">
+      <Icon name="loading" spin />
+      {label}
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon,
+  children,
+  action,
+}: {
+  icon: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="sl-empty">
+      <Icon name={icon} />
+      <div className="max-w-sm">{children}</div>
+      {action}
+    </div>
+  );
+}
+
+/* ── Data display ─────────────────────────────────────────────────────── */
+
+export function CopyButton({ text }: { text: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <IconButton
+      icon={copied ? "check" : "copy"}
+      label={copied ? t("common.copied") : t("common.copy")}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
+        });
+      }}
+    />
   );
 }
 
 /** A labelled, scrollable code block used to render key/value payloads. */
-export function FieldBlock({
+export function CodeBlock({
   title,
   format,
   text,
   error,
-  className = "",
+  className,
+  maxHeight,
 }: {
   title: string;
   format?: string;
   text: string | null;
   error?: string;
   className?: string;
+  maxHeight?: number | string;
 }) {
+  const body = text === null ? "null" : text;
   return (
-    <div className={`flex flex-col gap-1.5 min-w-0 ${className}`}>
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-semibold text-vscode-heading-fg">
-          {title}
-        </span>
-        {format && <TypeBadge>{format}</TypeBadge>}
+    <div className={cx("flex flex-col gap-1.5 min-w-0 min-h-0", className)}>
+      <div className="flex items-center gap-2 h-6">
+        <span className="sl-label">{title}</span>
+        {format && <Tag>{format}</Tag>}
+        <span className="flex-1" />
+        <CopyButton text={body} />
       </div>
       {error && (
-        <span className="text-[11px] text-vscode-danger">{error}</span>
+        <span className="text-xs" style={{ color: "var(--sl-error)" }}>
+          {error}
+        </span>
       )}
-      <pre className="text-xs font-mono bg-vscode-surface border border-vscode-border-subtle rounded-md p-2.5 m-0 whitespace-pre-wrap break-all max-h-56 overflow-auto">
-        {text === null ? "null" : text}
+      <pre
+        className={cx("sl-code min-h-0", text === null && "text-vscode-desc")}
+        style={{ maxHeight }}
+      >
+        {body}
       </pre>
     </div>
   );
 }
 
-export function Banner({
-  ok,
-  children,
-}: {
-  ok: boolean;
-  children: ReactNode;
-}) {
-  const color = ok
-    ? "var(--vscode-charts-green)"
-    : "var(--vscode-errorForeground)";
-  return (
-    <div
-      className="text-sm rounded px-3 py-2 border flex items-center gap-2"
-      style={{ borderColor: color, color }}
-    >
-      <span
-        className="w-1.5 h-1.5 rounded-full shrink-0"
-        style={{ backgroundColor: color }}
-      />
-      <span className="break-words">{children}</span>
-    </div>
-  );
-}
+/* ── Split panes ──────────────────────────────────────────────────────── */
 
 /**
- * A collapsible, visually separated content section. Provides strong surface
- * and border separation (semantic tokens) so grouped form controls stay
- * legible across theme switches. Optionally the body can be vertically
- * resizable by the user.
+ * A user-resizable pane size with a matching sash. `axis` is the drag
+ * direction; `reverse` flips it for panes anchored to the right/bottom edge.
  */
-export function Section({
-  title,
-  description,
-  children,
-  defaultOpen = true,
-  resizable = false,
-  dense = false,
-  right,
+export function useSplit({
+  initial,
+  min,
+  max,
+  axis,
+  reverse = false,
 }: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-  defaultOpen?: boolean;
-  resizable?: boolean;
-  dense?: boolean;
-  right?: ReactNode;
+  initial: number;
+  min: number;
+  max: number;
+  axis: "x" | "y";
+  reverse?: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const headerPad = dense ? "px-3 py-2" : "px-4 py-2.5";
-  const bodyPad = dense ? "p-3" : "p-4";
-  return (
-    <section className="shrink-0 rounded-lg border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
-      <div className="flex items-center">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className={`flex-1 flex items-center gap-2 ${headerPad} text-left hover:bg-vscode-surface-hover transition-colors outline-none focus-visible:ring-1 focus-visible:ring-vscode-focus-ring`}
-        >
-          <span
-            className={`text-vscode-desc text-[10px] transition-transform ${
-              open ? "rotate-90" : ""
-            }`}
-            aria-hidden="true"
-          >
-            ▶
-          </span>
-          <span className="text-sm font-semibold text-vscode-heading-fg">
-            {title}
-          </span>
-          {description && (
-            <span className="text-[11px] text-vscode-desc font-normal truncate">
-              {description}
-            </span>
-          )}
-        </button>
-        {right && <div className="pr-3 shrink-0">{right}</div>}
-      </div>
-      {open && (
-        <div
-          className={`border-t border-vscode-border-subtle ${bodyPad} ${
-            resizable ? "resize-y overflow-auto min-h-[80px]" : ""
-          }`}
-        >
-          {children}
-        </div>
-      )}
-    </section>
+  const [size, setSize] = useState(initial);
+  const [dragging, setDragging] = useState(false);
+  const start = useRef({ pos: 0, size: initial });
+  const clamp = useCallback(
+    (v: number) => Math.min(max, Math.max(min, v)),
+    [min, max]
   );
-}
+  const sign = reverse ? -1 : 1;
 
-/**
- * Provides a user-draggable width with a matching separator handle, used to
- * make configuration sidebars horizontally resizable. Returns the current
- * width plus props to spread on a vertical separator element.
- */
-export function useResizableWidth(initial: number, min = 240, max = 640) {
-  const [width, setWidth] = useState(initial);
-  const dragging = useRef(false);
-  const separatorProps = {
+  const sashProps = {
     role: "separator" as const,
-    "aria-orientation": "vertical" as const,
+    tabIndex: 0,
+    "aria-orientation": (axis === "x" ? "vertical" : "horizontal") as
+      | "vertical"
+      | "horizontal",
+    "aria-valuenow": Math.round(size),
+    "aria-valuemin": min,
+    "aria-valuemax": max,
+    "data-dragging": dragging,
+    className: `sl-sash sl-sash--${axis === "x" ? "v" : "h"}`,
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      dragging.current = true;
+      start.current = { pos: axis === "x" ? e.clientX : e.clientY, size };
+      setDragging(true);
       e.currentTarget.setPointerCapture(e.pointerId);
+      e.preventDefault();
     },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      if (!dragging.current) {
+      if (!dragging) {
         return;
       }
-      setWidth((w) => Math.min(max, Math.max(min, w + e.movementX)));
+      const pos = axis === "x" ? e.clientX : e.clientY;
+      setSize(clamp(start.current.size + (pos - start.current.pos) * sign));
     },
     onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
-      dragging.current = false;
+      setDragging(false);
       e.currentTarget.releasePointerCapture(e.pointerId);
     },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      const grow = axis === "x" ? "ArrowRight" : "ArrowDown";
+      const shrink = axis === "x" ? "ArrowLeft" : "ArrowUp";
+      if (e.key === grow || e.key === shrink) {
+        e.preventDefault();
+        const delta = (e.key === grow ? 16 : -16) * sign;
+        setSize((s) => clamp(s + delta));
+      }
+    },
   };
-  return { width, separatorProps };
+  return { size, sashProps };
 }
 
-/** The visible drag handle to render between a resizable sidebar and content. */
-export function ResizeHandle(
-  props: ReturnType<typeof useResizableWidth>["separatorProps"]
-) {
-  return (
-    <div
-      {...props}
-      className="w-1.5 shrink-0 cursor-col-resize bg-vscode-border-subtle hover:bg-vscode-focus-ring transition-colors"
-    />
-  );
+export function Sash(props: ReturnType<typeof useSplit>["sashProps"]) {
+  return <div {...props} />;
 }

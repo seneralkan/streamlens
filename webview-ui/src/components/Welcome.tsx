@@ -1,37 +1,30 @@
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
-import { Button } from "./ui";
+import { Icon } from "./ui";
 
-/** StreamLens brand mark: a data stream flowing into a focusing lens. */
-function BrandMark() {
+const REPO = "https://github.com/seneralkan/streamlens";
+
+/** Monochrome StreamLens mark; inherits the current text color. */
+function Mark() {
   return (
     <svg
-      width="72"
-      height="72"
+      width="44"
+      height="44"
       viewBox="0 0 24 24"
       fill="none"
+      stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient
-          id="slBrand"
-          x1="2"
-          y1="6"
-          x2="21"
-          y2="18"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0" stopColor="#818cf8" />
-          <stop offset="1" stopColor="#22d3ee" />
-        </linearGradient>
-      </defs>
-      <g stroke="url(#slBrand)" strokeWidth="1.7">
-        <path d="M2.5 8.5h3.2M1.5 12h4.6M2.5 15.5h3.2" />
-        <path d="M8 12C10.6 7.8 17.4 7.8 20 12 17.4 16.2 10.6 16.2 8 12Z" />
+      <path d="M1.5 7.5h3M1 10.5h3.5M1.5 13.5h3" strokeWidth="1.4" opacity="0.6" />
+      <circle cx="12.5" cy="10.5" r="6.25" strokeWidth="1.5" />
+      <path d="M17.2 15.2L21.5 19.5" strokeWidth="2" />
+      <g fill="currentColor" stroke="none">
+        <rect x="8.6" y="9.3" width="2.4" height="2.4" rx="0.7" />
+        <rect x="11.3" y="9.3" width="2.4" height="2.4" rx="0.7" />
+        <rect x="14" y="9.3" width="2.4" height="2.4" rx="0.7" />
       </g>
-      <circle cx="14" cy="12" r="2.4" fill="#22d3ee" />
     </svg>
   );
 }
@@ -40,29 +33,58 @@ export default function Welcome({ version }: { version: string }) {
   const t = useT();
 
   return (
-    <div className="flex flex-col items-center justify-center gap-4 text-center min-h-[60vh]">
-      <BrandMark />
-      <h1 className="text-2xl font-semibold m-0">{t("welcome.title")}</h1>
-      <p className="text-vscode-desc text-sm m-0 max-w-md">
-        {t("welcome.subtitle")}
-      </p>
-      <Button onClick={() => vscode.postMessage({ command: "openAddForm" })}>
-        {t("welcome.addCluster")}
-      </Button>
-      <span className="text-vscode-desc text-[11px]">v{version}</span>
-      <a
-        href="https://buymeacoffee.com/seneralkan"
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full border no-underline transition-colors mt-2"
-        style={{
-          borderColor: "var(--vscode-charts-yellow)",
-          color: "var(--vscode-charts-yellow)",
-        }}
-      >
-        <span aria-hidden="true">☕</span>
-        {t("overview.support")}
-      </a>
+    <div className="h-full overflow-y-auto">
+      <div className="max-w-[640px] mx-auto px-8 py-16 flex flex-col gap-10">
+        <header className="flex flex-col gap-3">
+          <span className="text-vscode-desc">
+            <Mark />
+          </span>
+          <h1 className="m-0 text-[26px] font-normal leading-tight">
+            {t("welcome.title")}
+          </h1>
+          <p className="m-0 text-vscode-desc text-[14px] leading-relaxed">
+            {t("welcome.subtitle")}
+          </p>
+        </header>
+
+        <section className="flex flex-col gap-2">
+          <h2 className="m-0 text-[15px] font-normal">{t("welcome.start")}</h2>
+          <button
+            type="button"
+            className="sl-link self-start"
+            onClick={() => vscode.postMessage({ command: "openAddForm" })}
+          >
+            <Icon name="add" />
+            {t("welcome.addCluster")}
+          </button>
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h2 className="m-0 text-[15px] font-normal">{t("welcome.learn")}</h2>
+          <a className="sl-link self-start" href={`${REPO}#readme`}>
+            <Icon name="book" />
+            {t("welcome.docs")}
+          </a>
+          <a className="sl-link self-start" href={`${REPO}/issues`}>
+            <Icon name="github" />
+            {t("welcome.issues")}
+          </a>
+        </section>
+
+        <footer className="flex items-center gap-3 text-xs text-vscode-desc">
+          <span>v{version}</span>
+          <span aria-hidden="true">·</span>
+          <a
+            className="sl-link"
+            href="https://buymeacoffee.com/seneralkan"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="coffee" />
+            {t("overview.support")}
+          </a>
+        </footer>
+      </div>
     </div>
   );
 }

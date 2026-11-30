@@ -28,13 +28,16 @@ StreamLens runs entirely inside VS Code — no Docker image or separate IDE need
 2. **Connect** — StreamLens connects with KafkaJS and shows cluster health,
    brokers and the controller in the **Cluster Overview** panel.
 3. **Browse the tree** — the Activity Bar TreeView lists Topics, Consumer Groups,
-   Brokers and Schema Registry subjects. Each item's inline **+** opens a quick
-   action menu (create consumer/producer, delete, edit schema, …).
-4. **Operate** — open rich webview panels to browse topic partitions/configs,
-   produce messages (with schema support), consume in real time with
-   offset/timestamp seeking and filtering, and inspect/validate schemas.
-5. **Monitor & fix** — track consumer group lag with partition-ownership and
-   lag-by-offset visualizations, then reset offsets (earliest/latest/timestamp/
+   Brokers and Schema Registry subjects. Hover a topic for inline **Consume**
+   and **Produce** actions; right-click any item for the full context menu.
+4. **Operate** — every topic, consumer, producer, consumer group and schema
+   registry opens in its own editor tab (with its own icon, in the editor group
+   you are working in), styled like the rest of VS Code: browse topic
+   partitions/configs, produce messages (with schema support), consume in real
+   time with offset/timestamp seeking, per-column filters and a resizable
+   record detail pane, and inspect/validate schemas.
+5. **Monitor & fix** — track consumer group lag per partition (owner, committed,
+   end, lag and an inline lag bar), then reset offsets (earliest/latest/timestamp/
    specific) with a preview and post-reset verification.
 
 Everything auto-refreshes on an interval (configurable) so new topics, groups

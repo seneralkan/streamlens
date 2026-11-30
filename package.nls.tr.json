@@ -13,15 +13,12 @@
   "cmd.createTopic.title": "Topic Oluştur",
   "cmd.deleteTopic.title": "Topic'i Sil",
   "cmd.openTopicDetail.title": "Topic Detayı",
-  "cmd.consumeMessages.title": "Consumer Oluştur",
-  "cmd.produceMessages.title": "Producer Oluştur",
+  "cmd.consumeMessages.title": "Mesajları Tüket",
+  "cmd.produceMessages.title": "Mesaj Üret",
   "cmd.openGroupDetail.title": "Consumer Group Detayı",
   "cmd.deleteConsumerGroup.title": "Consumer Group'u Sil",
   "cmd.openSchemaRegistry.title": "Schema Registry'yi Aç",
   "cmd.createSchema.title": "Yeni Şema",
   "cmd.editSchema.title": "Şemayı Düzenle",
-  "cmd.deleteSchema.title": "Şemayı Sil",
-  "cmd.topicActions.title": "Topic İşlemleri",
-  "cmd.groupActions.title": "Consumer Group İşlemleri",
-  "cmd.subjectActions.title": "Şema İşlemleri"
+  "cmd.deleteSchema.title": "Şemayı Sil"
 }

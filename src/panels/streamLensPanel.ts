@@ -32,6 +32,12 @@ export interface PanelDeps {
  */
 function panelKeyFor(route: WebviewRoute): string {
   switch (route.view) {
+    case "clusterOverview":
+      return `overview:${route.clusterId}`;
+    case "schemaRegistry":
+      return `schema:${route.clusterId}`;
+    case "createTopic":
+      return `createTopic:${route.clusterId}`;
     case "topicDetail":
       return `topic:${route.clusterId}:${route.topic}`;
     case "consumerGroupDetail":
@@ -45,9 +51,28 @@ function panelKeyFor(route: WebviewRoute): string {
   }
 }
 
-/** Human-readable editor tab title for a route. */
-function panelTitleFor(route: WebviewRoute): string {
+/** Panel keys that are documents about a cluster rather than live sessions. */
+function isOverviewKey(key: string): boolean {
+  return key.startsWith("overview:");
+}
+
+/**
+ * Human-readable editor tab title for a route. `clusterName` resolves a
+ * cluster id to its display name for cluster-scoped screens.
+ */
+function panelTitleFor(
+  route: WebviewRoute,
+  clusterName: (clusterId: string) => string
+): string {
   switch (route.view) {
+    case "clusterOverview":
+      return clusterName(route.clusterId);
+    case "clusterForm":
+      return route.mode === "edit"
+        ? vscode.l10n.t("Edit Cluster")
+        : vscode.l10n.t("New Cluster");
+    case "createTopic":
+      return vscode.l10n.t("New Topic · {0}", clusterName(route.clusterId));
     case "topicDetail":
       return vscode.l10n.t("Topic · {0}", route.topic);
     case "consumerGroupDetail":
@@ -57,10 +82,33 @@ function panelTitleFor(route: WebviewRoute): string {
     case "producer":
       return vscode.l10n.t("Produce · {0}", route.topic);
     case "schemaRegistry":
-      return vscode.l10n.t("Schema Registry");
+      return vscode.l10n.t("Schemas · {0}", clusterName(route.clusterId));
     default:
       return "StreamLens";
   }
+}
+
+/** Codicon-derived tab icon (see resources/panel/NOTICE.md) for a route. */
+function panelIconFor(
+  route: WebviewRoute,
+  extensionUri: vscode.Uri
+): { light: vscode.Uri; dark: vscode.Uri } {
+  const names: Record<WebviewRoute["view"], string> = {
+    welcome: "streamlens",
+    clusterForm: "cluster",
+    clusterOverview: "overview",
+    topicDetail: "topic",
+    createTopic: "create",
+    consumerGroupDetail: "group",
+    messageViewer: "consumer",
+    producer: "producer",
+    schemaRegistry: "schema",
+  };
+  const file = `${names[route.view]}.svg`;
+  return {
+    light: vscode.Uri.joinPath(extensionUri, "resources", "panel", "light", file),
+    dark: vscode.Uri.joinPath(extensionUri, "resources", "panel", "dark", file),
+  };
 }
 
 /**
@@ -104,16 +152,22 @@ export class PanelManager {
   }
 
   /**
-   * Disposes every operational panel bound to a cluster. Used when a cluster is
+   * Disposes every panel bound to a cluster. Used when a cluster is
    * disconnected or deleted so its live consume/produce sessions are stopped.
-   * Operational keys are `"<type>:<clusterId>:<rest>"`; the shared "primary"
-   * panel has no cluster segment and is left untouched.
+   * Cluster-bound keys are `"<type>:<clusterId>[:<rest>]"`; the shared
+   * "primary" panel has no cluster segment and is left untouched. The cluster
+   * overview survives a disconnect (it shows the disconnected state and a
+   * Connect action) and is only closed when `includeOverview` is set.
    */
-  closeForCluster(clusterId: string): void {
+  closeForCluster(clusterId: string, includeOverview = false): void {
     for (const [key, panel] of [...this.panels.entries()]) {
-      if (key.split(":")[1] === clusterId) {
-        panel.dispose();
+      if (key.split(":")[1] !== clusterId) {
+        continue;
       }
+      if (!includeOverview && isOverviewKey(key)) {
+        continue;
+      }
+      panel.dispose();
     }
   }
 
@@ -165,20 +219,22 @@ export class StreamLensPanel {
     this.presets = new ProducerPresetStore(deps.context.globalState);
     this.route = initialRoute;
 
-    const column =
-      vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.One;
+    // Open in the editor group the user is working in. (activeTextEditor is
+    // undefined while a webview has focus, which used to force column One.)
     this.panel = vscode.window.createWebviewPanel(
       "streamlens.panel",
-      panelTitleFor(initialRoute),
-      column,
+      this.titleFor(initialRoute),
+      vscode.ViewColumn.Active,
       {
         enableScripts: true,
+        enableFindWidget: true,
         retainContextWhenHidden: true,
         localResourceRoots: [
           vscode.Uri.joinPath(deps.context.extensionUri, "webview-ui", "dist"),
         ],
       }
     );
+    this.panel.iconPath = panelIconFor(initialRoute, deps.context.extensionUri);
     this.panel.webview.html = getWebviewHtml(
       this.panel.webview,
       deps.context.extensionUri,
@@ -228,7 +284,8 @@ export class StreamLensPanel {
       void this.producer.stop();
     }
     this.route = route;
-    this.panel.title = panelTitleFor(route);
+    this.panel.title = this.titleFor(route);
+    this.panel.iconPath = panelIconFor(route, this.context.extensionUri);
     this.panel.reveal();
     if (this.ready) {
       this.post({ command: "navigate", payload: route });
@@ -252,6 +309,13 @@ export class StreamLensPanel {
       return;
     }
     void this.loadRouteData(this.route);
+  }
+
+  private titleFor(route: WebviewRoute): string {
+    return panelTitleFor(
+      route,
+      (id) => this.controller.list().find((c) => c.id === id)?.name ?? id
+    );
   }
 
   /** Closes this panel if it is an operational (non-primary) tab. */
@@ -439,6 +503,8 @@ export class StreamLensPanel {
             view: "clusterOverview",
             clusterId: connection.id,
           });
+          // The form is done; its tab would otherwise linger showing "Saved".
+          this.panel.dispose();
         } catch (err) {
           this.post({
             command: "saveResult",
@@ -478,6 +544,10 @@ export class StreamLensPanel {
         }
         return;
       }
+      case "openView": {
+        this.host.open(message.payload);
+        return;
+      }
       case "showError": {
         void vscode.window.showErrorMessage(message.payload.message);
         return;
@@ -505,6 +575,18 @@ export class StreamLensPanel {
         return;
       }
       case "deleteTopic": {
+        const deleteLabel = vscode.l10n.t("Delete");
+        const confirm = await vscode.window.showWarningMessage(
+          vscode.l10n.t(
+            'Are you sure you want to delete topic "{0}"? This action cannot be undone.',
+            message.payload.topic
+          ),
+          { modal: true },
+          deleteLabel
+        );
+        if (confirm !== deleteLabel) {
+          return;
+        }
         const result = await this.topics.delete(
           message.payload.clusterId,
           message.payload.topic
@@ -530,6 +612,7 @@ export class StreamLensPanel {
             clusterId: message.payload.clusterId,
             topic: message.payload.name,
           });
+          this.panel.dispose();
         }
         return;
       }
