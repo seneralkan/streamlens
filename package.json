@@ -3,12 +3,20 @@
   "displayName": "StreamLens",
   "description": "Open source Kafka UI for VS Code — cluster management, topic browser, consumer groups, producer/consumer, schema registry and more.",
   "icon": "resources/icon.png",
-  "version": "0.0.1",
+  "galleryBanner": {
+    "color": "#0B1120",
+    "theme": "dark"
+  },
+  "version": "1.0.0",
   "publisher": "streamlens",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/streamlens/streamlens"
+    "url": "https://github.com/seneralkan/streamlens"
+  },
+  "homepage": "https://github.com/seneralkan/streamlens#readme",
+  "bugs": {
+    "url": "https://github.com/seneralkan/streamlens/issues"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -426,7 +434,7 @@
     "test:webview": "npm --prefix webview-ui run test",
     "format": "prettier --write \"src/**/*.ts\" \"shared/**/*.ts\"",
     "install:all": "npm install && npm --prefix webview-ui install",
-    "package": "vsce package"
+    "package": "npm run build && vsce package --no-dependencies"
   },
   "devDependencies": {
     "@types/node": "^20.11.30",
@@ -434,8 +442,10 @@
     "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^8.68.0",
     "@typescript-eslint/parser": "^8.68.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.20.2",
     "eslint": "^8.57.0",
+    "ovsx": "^1.4.0",
     "prettier": "^3.2.5",
     "typescript": "^5.4.3",
     "vitest": "^2.1.9"

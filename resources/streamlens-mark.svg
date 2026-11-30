@@ -1,13 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <defs>
-    <linearGradient id="slStroke" x1="2" y1="6" x2="21" y2="18" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#818cf8"/>
-      <stop offset="1" stop-color="#22d3ee"/>
+    <linearGradient id="slRing" x1="6" y1="4" x2="22" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A78BFA"/>
+      <stop offset="0.5" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#22D3EE"/>
     </linearGradient>
   </defs>
-  <g stroke="url(#slStroke)" stroke-width="1.7">
-    <path d="M2.5 8.5h3.2M1.5 12h4.6M2.5 15.5h3.2"/>
-    <path d="M8 12C10.6 7.8 17.4 7.8 20 12 17.4 16.2 10.6 16.2 8 12Z"/>
-  </g>
-  <circle cx="14" cy="12" r="2.4" fill="#22d3ee"/>
+  <path d="M1.5 7.5h3M1 10.5h3.5M1.5 13.5h3" stroke="#94A3B8" stroke-width="1.6"/>
+  <circle cx="12.5" cy="10.5" r="6.25" stroke="url(#slRing)" stroke-width="1.8"/>
+  <path d="M17.2 15.2L21.5 19.5" stroke="url(#slRing)" stroke-width="2.4"/>
+  <rect x="8.6" y="9.3" width="2.4" height="2.4" rx="0.7" fill="#6366F1"/>
+  <rect x="11.3" y="9.3" width="2.4" height="2.4" rx="0.7" fill="#818CF8"/>
+  <rect x="14" y="9.3" width="2.4" height="2.4" rx="0.7" fill="#22D3EE"/>
 </svg>
