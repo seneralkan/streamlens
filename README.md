@@ -1,7 +1,7 @@
 # StreamLens
 
 <p align="center">
-  <img src="resources/streamlens-mark.svg" width="96" alt="StreamLens logo" />
+  <img src="resources/icon.png" width="96" alt="StreamLens logo" />
 </p>
 
 > Open source Kafka UI for VS Code — manage your clusters, topics, consumer
@@ -110,6 +110,35 @@ docker compose up -d      # Kafka on localhost:9092, Schema Registry on :8081
 npm run test:e2e          # run the integration tests
 docker compose down -v    # stop and wipe state
 ```
+
+## Releasing
+
+Releases are automated by [`.github/workflows/release.yaml`](.github/workflows/release.yaml).
+Pushing a version tag builds, packages and publishes the extension to the VS Code
+Marketplace and Open VSX, and creates a GitHub Release with the `.vsix` attached.
+
+One-time setup (repository **Settings → Secrets and variables → Actions**):
+
+- **VS Code Marketplace** — no secret needed. Publishing uses OIDC trusted
+  publishing: on the `streamlens` publisher at
+  <https://marketplace.visualstudio.com/manage>, a **Trusted Publishing** policy
+  allows `seneralkan/streamlens` → `release.yaml` to publish.
+- **Open VSX** (used by Cursor, Windsurf, VSCodium) — also OIDC trusted
+  publishing, but Open VSX only allows it once the extension has a published
+  version. For the very first release, add an `OVSX_PAT` secret (token from
+  <https://open-vsx.org>, `streamlens` namespace, signed Publisher Agreement).
+  Afterwards register `seneralkan/streamlens` → `release.yaml` under
+  **Settings → Trusted Publishers** and delete the secret.
+
+To cut a release, bump the version and push a matching tag:
+
+```bash
+npm version patch        # updates package.json and creates a vX.Y.Z commit + tag
+git push --follow-tags
+```
+
+The workflow fails fast if the tag (e.g. `v0.1.0`) does not match the
+`version` field in `package.json`.
 
 ## Contributing
 

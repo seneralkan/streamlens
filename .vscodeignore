@@ -20,4 +20,11 @@ tsconfig.json
 .gitignore
 **/*.map
 **/*.ts
-!dist/**
+.githooks/**
+.omc/**
+scripts/**
+webview-ui/.gitignore
+webview-ui/*.config.js
+webview-ui/*.tsbuildinfo
+resources/icon.svg
+*.vsix

@@ -1,0 +1,79 @@
+name: Release
+
+# Publishes StreamLens when a version tag (e.g. v0.1.0) is pushed.
+# Builds the webview + extension host, verifies the tag matches the
+# package.json version, packages a .vsix, publishes it to the VS Code
+# Marketplace and Open VSX, and attaches the .vsix to a GitHub Release.
+#
+# VS Code Marketplace uses OIDC trusted publishing (no PAT): the publisher's
+# Trusted Publishing policy must point at seneralkan/streamlens + release.yaml.
+#
+# Open VSX also supports OIDC trusted publishing, but only once the extension
+# already has a published version. Bootstrap: set the OVSX_PAT secret for the
+# first release, register the trusted publisher on open-vsx.org, then delete
+# the secret. With OVSX_PAT empty, ovsx (>= 1.4) falls back to OIDC.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write   # create the GitHub Release
+  id-token: write   # OIDC token for Marketplace trusted publishing
+
+jobs:
+  release:
+    name: Build & publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            webview-ui/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix webview-ui ci
+
+      - name: Verify tag matches package.json version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          echo "Tag version:     $TAG_VERSION"
+          echo "package.json:    $PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag ($TAG_VERSION) does not match package.json version ($PKG_VERSION)."
+            exit 1
+          fi
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run compile
+
+      - name: Build (webview + extension host)
+        run: npm run build
+
+      - name: Package VSIX
+        run: npx --no-install vsce package --no-dependencies --out "streamlens-${GITHUB_REF_NAME#v}.vsix"
+
+      - name: Publish to VS Code Marketplace
+        run: npx --no-install vsce publish --oidc --no-dependencies --packagePath "streamlens-${GITHUB_REF_NAME#v}.vsix"
+
+      - name: Publish to Open VSX
+        run: npx --no-install ovsx publish "streamlens-${GITHUB_REF_NAME#v}.vsix" --no-dependencies
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: streamlens-*.vsix
+          generate_release_notes: true
