@@ -8,7 +8,27 @@ import type { SchemaVersionInfo, TopicSchemas } from "../../../shared/schema";
 import { SCHEMA_TYPE_LABEL } from "../../../shared/schema";
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
-import { Banner, Button, Card, MetaChip, TextInput, TypeBadge } from "./ui";
+import {
+  Banner,
+  Button,
+  Checkbox,
+  CodeBlock,
+  EmptyState,
+  Icon,
+  IconButton,
+  Loading,
+  Notice,
+  PageHeader,
+  Properties,
+  SearchInput,
+  StatusDot,
+  Tabs,
+  Tag,
+  TextInput,
+  ToolbarSeparator,
+} from "./ui";
+
+type TopicTab = "partitions" | "configuration" | "schema";
 
 const SOURCE_LABEL_KEY: Record<TopicConfigEntry["source"], string> = {
   topic: "topic.configSource.topic",
@@ -48,6 +68,7 @@ export default function TopicDetailView({
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [configFilter, setConfigFilter] = useState("");
   const [overriddenOnly, setOverriddenOnly] = useState(false);
+  const [tab, setTab] = useState<TopicTab>("partitions");
 
   const original = useMemo(() => {
     const map: Record<string, string> = {};
@@ -93,12 +114,7 @@ export default function TopicDetailView({
   }, [clusterId, topic]);
 
   if (!detail || detail.name !== topic) {
-    return (
-      <div className="flex items-center gap-2 text-vscode-desc text-sm">
-        <span className="inline-block w-3 h-3 rounded-full border-2 border-vscode-border border-t-vscode-accent animate-spin" />
-        {t("topic.loading")}
-      </div>
-    );
+    return <Loading label={t("topic.loading")} />;
   }
 
   const refresh = () => {
@@ -137,162 +153,161 @@ export default function TopicDetailView({
     (c) => c.source !== "default"
   ).length;
 
+  const open = (view: "messageViewer" | "producer") =>
+    vscode.postMessage({
+      command: "openView",
+      payload: { view, clusterId, topic },
+    });
+
   return (
-    <div className="flex flex-col gap-6 max-w-4xl">
-      {/* Hero header */}
-      <header className="relative overflow-hidden rounded-xl border border-vscode-border-strong bg-vscode-surface-raised p-5">
-        <span
-          className="absolute left-0 top-0 h-full w-1.5"
-          style={{
-            backgroundColor: anyUnderReplicated
-              ? "var(--vscode-errorForeground)"
-              : "var(--vscode-charts-green)",
-          }}
-        />
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <span
-              className="shrink-0 w-11 h-11 rounded-lg flex items-center justify-center text-lg"
-              style={{
-                backgroundColor: "var(--vscode-badge-background)",
-                color: "var(--vscode-badge-foreground)",
-              }}
-              aria-hidden="true"
-            >
-              {detail.isInternal ? "🔒" : "📮"}
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold m-0 font-mono truncate">
-                {detail.name}
-              </h1>
-              <div className="mt-1 flex items-center gap-2 flex-wrap">
-                {detail.isInternal && (
-                  <span className="text-[11px] uppercase tracking-wide px-2 py-0.5 rounded-full border border-vscode-border-subtle text-vscode-desc">
-                    {t("topic.internal")}
-                  </span>
-                )}
-                <span
-                  className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border"
-                  style={{
-                    borderColor: anyUnderReplicated
-                      ? "var(--vscode-errorForeground)"
-                      : "var(--vscode-charts-green)",
-                    color: anyUnderReplicated
-                      ? "var(--vscode-errorForeground)"
-                      : "var(--vscode-charts-green)",
-                  }}
-                >
-                  {anyUnderReplicated
-                    ? `⚠ ${t("topic.underReplicated")}`
-                    : `● ${t("topic.healthy")}`}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button variant="secondary" onClick={refresh}>
-              {t("common.refresh")}
-            </Button>
+    <div className="h-full flex flex-col min-h-0">
+      <PageHeader
+        icon={detail.isInternal ? "lock" : "symbol-event"}
+        kind={detail.isInternal ? `${t("topic.kind")} · ${t("topic.internal")}` : t("topic.kind")}
+        title={detail.name}
+        mono
+        status={
+          anyUnderReplicated ? (
+            <StatusDot tone="warn" label={t("topic.underReplicated")} />
+          ) : (
+            <StatusDot tone="ok" label={t("topic.healthy")} />
+          )
+        }
+        actions={
+          <>
+            <IconButton
+              icon="refresh"
+              label={t("common.refresh")}
+              onClick={refresh}
+            />
             {!detail.isInternal && (
-              <Button variant="secondary" onClick={remove}>
-                {t("common.delete")}
-              </Button>
+              <IconButton
+                icon="trash"
+                label={t("topic.deleteTopic")}
+                onClick={remove}
+              />
             )}
-          </div>
+            <ToolbarSeparator />
+            <Button
+              variant="secondary"
+              icon="send"
+              onClick={() => open("producer")}
+            >
+              {t("topic.produce")}
+            </Button>
+            <Button icon="play" onClick={() => open("messageViewer")}>
+              {t("topic.consume")}
+            </Button>
+          </>
+        }
+      >
+        <Properties
+          items={[
+            { label: t("consumer.partitions"), value: detail.partitions.length },
+            {
+              label: t("createTopic.replicationFactor"),
+              value: replicationFactor,
+            },
+            {
+              label: t("topic.totalMessages"),
+              value: detail.totalMessages.toLocaleString(),
+            },
+            {
+              label: t("topic.overriddenConfigs"),
+              value: overriddenCount,
+            },
+            !!schema?.value && {
+              label: t("topic.valueSchema"),
+              value: (
+                <>
+                  <span className="sl-mono">{schema.value.subject}</span>
+                  <Tag>{SCHEMA_TYPE_LABEL[schema.value.schemaType]}</Tag>
+                </>
+              ),
+            },
+            !!schema?.key && {
+              label: t("topic.keySchema"),
+              value: (
+                <>
+                  <span className="sl-mono">{schema.key.subject}</span>
+                  <Tag>{SCHEMA_TYPE_LABEL[schema.key.schemaType]}</Tag>
+                </>
+              ),
+            },
+          ]}
+        />
+      </PageHeader>
+
+      {result && (
+        <div className="px-5 pb-3">
+          <Banner ok={result.ok}>{result.message}</Banner>
         </div>
-      </header>
+      )}
 
-      {result && <Banner ok={result.ok}>{result.message}</Banner>}
+      <Tabs<TopicTab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          {
+            id: "partitions",
+            label: t("consumer.partitions"),
+            count: detail.partitions.length,
+          },
+          {
+            id: "configuration",
+            label: t("topic.configuration"),
+            count: detail.configs.length,
+          },
+          { id: "schema", label: t("topic.schema") },
+        ]}
+      />
 
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card
-          title={t("common.partition")}
-          value={detail.partitions.length}
-          icon="🧩"
-          accent="var(--vscode-charts-blue)"
-        />
-        <Card
-          title={t("createTopic.replicationFactor")}
-          value={replicationFactor}
-          icon="📑"
-          accent="var(--vscode-charts-purple)"
-        />
-        <Card
-          title={t("topic.totalMessages")}
-          value={detail.totalMessages.toLocaleString()}
-          icon="✉"
-          accent="var(--vscode-charts-green)"
-        />
-        <Card
-          title={t("topic.config")}
-          value={detail.configs.length}
-          icon="⚙"
-          accent="var(--vscode-charts-yellow)"
-        />
-      </section>
-
-      {/* Partition details */}
-      <section className="rounded-xl border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-vscode-border-subtle flex items-center justify-between">
-          <h2 className="text-sm font-semibold m-0 text-vscode-heading-fg">
-            {t("topic.partitionDetails")}
-          </h2>
-          <span className="text-[11px] text-vscode-desc">
-            {detail.partitions.length}
-          </span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
+      <div className="flex-1 min-h-0 overflow-auto" role="tabpanel">
+        {tab === "partitions" && (
+          <table className="sl-table">
             <thead>
-              <tr className="text-left text-vscode-desc bg-vscode-surface">
-                <th className="py-2 px-4 font-medium">{t("common.partition")}</th>
-                <th className="py-2 px-4 font-medium">{t("topic.leader")}</th>
-                <th className="py-2 px-4 font-medium">{t("topic.replicas")}</th>
-                <th className="py-2 px-4 font-medium">{t("topic.isr")}</th>
-                <th className="py-2 px-4 font-medium">{t("topic.offline")}</th>
-                <th className="py-2 px-4 font-medium text-right">
-                  {t("topic.low")}
-                </th>
-                <th className="py-2 px-4 font-medium text-right">
-                  {t("topic.high")}
-                </th>
-                <th className="py-2 px-4 font-medium text-right">
-                  {t("topic.message")}
-                </th>
+              <tr>
+                <th className="pl-5">{t("common.partition")}</th>
+                <th>{t("topic.leader")}</th>
+                <th>{t("topic.replicas")}</th>
+                <th>{t("topic.isr")}</th>
+                <th>{t("topic.offline")}</th>
+                <th className="num">{t("topic.low")}</th>
+                <th className="num">{t("topic.high")}</th>
+                <th className="num pr-5">{t("topic.message")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="sl-mono">
               {detail.partitions.map((p) => {
                 const underReplicated = p.isr.length < p.replicas.length;
                 return (
-                  <tr
-                    key={p.partition}
-                    className="border-t border-vscode-border-subtle hover:bg-vscode-surface-hover transition-colors"
-                  >
-                    <td className="py-2 px-4 font-mono">{p.partition}</td>
-                    <td className="py-2 px-4 font-mono">{p.leader}</td>
-                    <td className="py-2 px-4 font-mono">
-                      {p.replicas.join(", ")}
-                    </td>
+                  <tr key={p.partition}>
+                    <td className="pl-5">{p.partition}</td>
+                    <td>{p.leader}</td>
+                    <td>{p.replicas.join(", ")}</td>
                     <td
-                      className="py-2 px-4 font-mono"
                       style={
-                        underReplicated
-                          ? { color: "var(--vscode-errorForeground)" }
-                          : undefined
+                        underReplicated ? { color: "var(--sl-warn)" } : undefined
                       }
                     >
-                      {p.isr.join(", ")}
-                      {underReplicated && " ⚠"}
+                      <span className="inline-flex items-center gap-1">
+                        {p.isr.join(", ")}
+                        {underReplicated && (
+                          <Icon
+                            name="warning"
+                            className="text-[13px]"
+                          />
+                        )}
+                      </span>
                     </td>
-                    <td className="py-2 px-4 font-mono">
+                    <td className={p.offlineReplicas.length ? "" : "sl-cell-muted"}>
                       {p.offlineReplicas.length
                         ? p.offlineReplicas.join(", ")
                         : "—"}
                     </td>
-                    <td className="py-2 px-4 font-mono text-right">{p.low}</td>
-                    <td className="py-2 px-4 font-mono text-right">{p.high}</td>
-                    <td className="py-2 px-4 font-mono text-right">
+                    <td className="num">{p.low}</td>
+                    <td className="num">{p.high}</td>
+                    <td className="num pr-5">
                       {p.messageCount.toLocaleString()}
                     </td>
                   </tr>
@@ -300,162 +315,109 @@ export default function TopicDetailView({
               })}
             </tbody>
           </table>
-        </div>
-      </section>
+        )}
 
-      {/* Schema (from Schema Registry, TopicNameStrategy) */}
-      <TopicSchemaSection schema={schema} />
-
-      {/* Configuration */}
-      <section className="rounded-xl border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-vscode-border-subtle flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold m-0 text-vscode-heading-fg">
-              {t("topic.configuration")}
-            </h2>
-            {overriddenCount > 0 && (
-              <span
-                className="text-[10px] font-medium px-1.5 py-0.5 rounded-full"
-                style={{
-                  backgroundColor: "var(--vscode-badge-background)",
-                  color: "var(--vscode-badge-foreground)",
-                }}
-              >
-                {overriddenCount} {t("topic.overridden")}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {changes.length > 0 && (
-              <span className="text-xs text-vscode-desc">
-                {t("topic.changesCount", { count: changes.length })}
-              </span>
-            )}
-            <Button onClick={saveConfig} disabled={changes.length === 0}>
-              {t("common.save")}
-            </Button>
-          </div>
-        </div>
-
-        {/* Filter bar */}
-        <div className="px-4 py-2 border-b border-vscode-border-subtle flex items-center gap-3 flex-wrap">
-          <TextInput
-            value={configFilter}
-            onChange={(e) => setConfigFilter(e.target.value)}
-            placeholder={t("topic.searchConfig")}
-            className="flex-1 min-w-[160px] font-mono"
-          />
-          <label className="flex items-center gap-2 text-xs text-vscode-desc whitespace-nowrap">
-            <input
-              type="checkbox"
-              checked={overriddenOnly}
-              onChange={(e) => setOverriddenOnly(e.target.checked)}
-            />
-            {t("topic.overriddenOnly")}
-          </label>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="text-left text-vscode-desc bg-vscode-surface">
-                <th className="py-2 px-4 font-medium w-1/3">
-                  {t("common.key")}
-                </th>
-                <th className="py-2 px-4 font-medium">{t("common.value")}</th>
-                <th className="py-2 px-4 font-medium">{t("topic.source")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredConfigs.length === 0 ? (
+        {tab === "configuration" && (
+          <div className="flex flex-col min-h-full">
+            <div className="flex items-center gap-4 px-5 py-2.5 flex-wrap">
+              <SearchInput
+                value={configFilter}
+                onChange={setConfigFilter}
+                placeholder={t("topic.searchConfig")}
+                className="flex-1 min-w-[180px] max-w-[420px]"
+                mono
+              />
+              <Checkbox
+                checked={overriddenOnly}
+                onChange={setOverriddenOnly}
+                label={t("topic.overriddenOnly")}
+              />
+            </div>
+            <table className="sl-table">
+              <thead>
                 <tr>
-                  <td
-                    colSpan={3}
-                    className="py-6 px-4 text-center text-vscode-desc text-sm"
-                  >
-                    {t("topic.noConfigMatch")}
-                  </td>
+                  <th className="pl-5 w-[38%]">{t("topic.configName")}</th>
+                  <th>{t("common.value")}</th>
+                  <th className="w-40 pr-5">{t("topic.source")}</th>
                 </tr>
-              ) : (
-                filteredConfigs.map((c) => {
-                  const value = edits[c.name] ?? c.value ?? "";
-                  const changed = value !== (original[c.name] ?? "");
-                  const overridden = c.source !== "default";
-                  return (
-                    <tr
-                      key={c.name}
-                      className="border-t border-vscode-border-subtle align-top hover:bg-vscode-surface-hover transition-colors"
-                    >
-                      <td className="py-2 px-4 font-mono break-all">
-                        <span className="flex items-center gap-1.5">
-                          {overridden && (
-                            <span
-                              className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
-                              style={{
-                                backgroundColor: "var(--vscode-charts-yellow)",
-                              }}
-                              title={t("topic.overridden")}
+              </thead>
+              <tbody>
+                {filteredConfigs.length === 0 ? (
+                  <tr>
+                    <td colSpan={3}>
+                      <EmptyState icon="filter">
+                        {t("topic.noConfigMatch")}
+                      </EmptyState>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredConfigs.map((c) => {
+                    const value = edits[c.name] ?? c.value ?? "";
+                    const changed = value !== (original[c.name] ?? "");
+                    const overridden = c.source !== "default";
+                    return (
+                      <tr key={c.name}>
+                        <td className="pl-5 sl-mono break-all">
+                          <span className="inline-flex items-center gap-1.5">
+                            {c.name}
+                            {c.isReadOnly && (
+                              <Icon
+                                name="lock-small"
+                                className="text-vscode-desc"
+                              />
+                            )}
+                          </span>
+                        </td>
+                        <td className="py-1">
+                          {c.isReadOnly ? (
+                            <span className="sl-mono break-all text-vscode-desc">
+                              {c.isSensitive ? "••••••" : c.value || "—"}
+                            </span>
+                          ) : (
+                            <TextInput
+                              value={value}
+                              aria-label={c.name}
+                              className={`w-full sl-mono ${changed ? "sl-input--dirty" : ""}`}
+                              onChange={(e) =>
+                                setEdits((prev) => ({
+                                  ...prev,
+                                  [c.name]: e.target.value,
+                                }))
+                              }
                             />
                           )}
-                          {c.name}
-                        </span>
-                        {c.isReadOnly && (
-                          <span className="ml-1 text-[10px] text-vscode-desc">
-                            {t("topic.readOnly")}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 px-4">
-                        {c.isReadOnly ? (
-                          <span className="font-mono break-all text-vscode-desc">
-                            {c.isSensitive ? "••••••" : c.value || "—"}
-                          </span>
-                        ) : (
-                          <TextInput
-                            value={value}
-                            className={`w-full font-mono ${
-                              changed ? "border-vscode-accent" : ""
-                            }`}
-                            onChange={(e) =>
-                              setEdits((prev) => ({
-                                ...prev,
-                                [c.name]: e.target.value,
-                              }))
-                            }
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 px-4 whitespace-nowrap">
-                        <span
-                          className="text-[10px] px-1.5 py-0.5 rounded"
-                          style={
-                            overridden
-                              ? {
-                                  backgroundColor:
-                                    "var(--vscode-badge-background)",
-                                  color: "var(--vscode-badge-foreground)",
-                                }
-                              : { color: "var(--vscode-descriptionForeground)" }
-                          }
+                        </td>
+                        <td
+                          className={`pr-5 whitespace-nowrap ${overridden ? "" : "text-vscode-desc"}`}
                         >
                           {t(SOURCE_LABEL_KEY[c.source])}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-        {changes.length > 0 && (
-          <p className="text-[11px] text-vscode-desc m-0 px-4 py-2 border-t border-vscode-border-subtle">
-            {t("topic.changedKeysApplied", {
-              keys: changes.map((c) => c.name).join(", "),
-            })}
-          </p>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+            {changes.length > 0 && (
+              <div className="sticky bottom-0 mt-auto flex items-center gap-3 px-5 py-2 border-t border-vscode-border bg-vscode-bg">
+                <span className="flex-1 min-w-0 truncate text-vscode-desc text-xs">
+                  {t("topic.changedKeysApplied", {
+                    keys: changes.map((c) => c.name).join(", "),
+                  })}
+                </span>
+                <Button variant="secondary" onClick={() => setEdits({})}>
+                  {t("topic.discard")}
+                </Button>
+                <Button onClick={saveConfig}>
+                  {t("topic.saveChanges", { count: changes.length })}
+                </Button>
+              </div>
+            )}
+          </div>
         )}
-      </section>
+
+        {tab === "schema" && <TopicSchemaSection schema={schema} />}
+      </div>
     </div>
   );
 }
@@ -464,62 +426,39 @@ export default function TopicDetailView({
 function TopicSchemaSection({ schema }: { schema?: TopicSchemas }) {
   const t = useT();
 
-  const body = () => {
-    if (!schema) {
-      return (
-        <p className="text-vscode-desc text-sm m-0 px-4 py-4">
-          {t("topic.schemaLoading")}
-        </p>
-      );
-    }
-    if (!schema.registryConfigured) {
-      return (
-        <p className="text-vscode-desc text-sm m-0 px-4 py-4">
-          {t("topic.schemaNotConfigured")}
-        </p>
-      );
-    }
-    if (schema.error) {
-      return (
-        <p
-          className="text-sm m-0 px-4 py-4"
-          style={{ color: "var(--vscode-errorForeground)" }}
-        >
-          {t("topic.schemaError", { error: schema.error })}
-        </p>
-      );
-    }
-    if (!schema.key && !schema.value) {
-      return (
-        <p className="text-vscode-desc text-sm m-0 px-4 py-4">
-          {t("topic.schemaNone")}
-        </p>
-      );
-    }
+  if (!schema) {
+    return <Loading label={t("topic.schemaLoading")} />;
+  }
+  if (!schema.registryConfigured) {
     return (
-      <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {schema.key && (
-          <SchemaSubjectBlock label={t("topic.schemaKey")} info={schema.key} />
-        )}
-        {schema.value && (
-          <SchemaSubjectBlock
-            label={t("topic.schemaValue")}
-            info={schema.value}
-          />
-        )}
+      <EmptyState icon="symbol-structure">
+        {t("topic.schemaNotConfigured")}
+      </EmptyState>
+    );
+  }
+  if (schema.error) {
+    return (
+      <div className="p-5">
+        <Notice tone="error">
+          {t("topic.schemaError", { error: schema.error })}
+        </Notice>
       </div>
     );
-  };
-
+  }
+  if (!schema.key && !schema.value) {
+    return (
+      <EmptyState icon="symbol-structure">{t("topic.schemaNone")}</EmptyState>
+    );
+  }
   return (
-    <section className="rounded-xl border border-vscode-border-strong bg-vscode-surface-raised overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-vscode-border-subtle">
-        <h2 className="text-sm font-semibold m-0 text-vscode-heading-fg">
-          {t("topic.schema")}
-        </h2>
-      </div>
-      {body()}
-    </section>
+    <div className="p-5 grid grid-cols-1 xl:grid-cols-2 gap-6">
+      {schema.key && (
+        <SchemaSubjectBlock label={t("topic.schemaKey")} info={schema.key} />
+      )}
+      {schema.value && (
+        <SchemaSubjectBlock label={t("topic.schemaValue")} info={schema.value} />
+      )}
+    </div>
   );
 }
 
@@ -533,21 +472,23 @@ function SchemaSubjectBlock({
   const t = useT();
   return (
     <div className="flex flex-col gap-2 min-w-0">
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs font-semibold text-vscode-heading-fg">
-          {label}
-        </span>
-        <TypeBadge>{SCHEMA_TYPE_LABEL[info.schemaType]}</TypeBadge>
-        <MetaChip label={t("schema.id")} value={info.id} />
-        <MetaChip label={t("schema.version")} value={`v${info.version}`} />
+      <div className="flex items-baseline gap-3 flex-wrap">
+        <h2 className="sl-h2">{label}</h2>
+        <span className="sl-mono break-all">{info.subject}</span>
       </div>
-      <span className="text-[11px] text-vscode-desc font-mono break-all">
-        {info.subject}
-      </span>
-      <pre className="text-xs font-mono bg-vscode-surface border border-vscode-border-subtle rounded-md p-2.5 m-0 whitespace-pre-wrap break-all max-h-64 overflow-auto">
-        {formatSchema(info.schema, info.schemaType)}
-      </pre>
+      <div className="flex items-center gap-2 text-xs text-vscode-desc">
+        <Tag>{SCHEMA_TYPE_LABEL[info.schemaType]}</Tag>
+        <span>v{info.version}</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {t("schema.id")} {info.id}
+        </span>
+      </div>
+      <CodeBlock
+        title={t("topic.schema")}
+        text={formatSchema(info.schema, info.schemaType)}
+        maxHeight="60vh"
+      />
     </div>
   );
 }
-

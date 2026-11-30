@@ -21,16 +21,12 @@ describe("ClusterOverviewView", () => {
     expect(screen.getByText(/loading overview/i)).toBeInTheDocument();
   });
 
-  it("renders cluster name, broker row and a coffee link", () => {
+  it("renders cluster name, metadata and the broker row", () => {
     renderWithI18n(<ClusterOverviewView overview={CONNECTED} />);
     expect(screen.getByText("local-kafka")).toBeInTheDocument();
+    expect(screen.getByText("abc123")).toBeInTheDocument();
     expect(screen.getByText("localhost")).toBeInTheDocument();
     expect(screen.getByText("9092")).toBeInTheDocument();
-    const coffee = screen.getByRole("link", { name: /buy me a coffee/i });
-    expect(coffee).toHaveAttribute(
-      "href",
-      "https://buymeacoffee.com/seneralkan"
-    );
   });
 
   it("requests a refresh when Refresh is clicked", async () => {

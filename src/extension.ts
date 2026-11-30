@@ -151,7 +151,7 @@ export function activate(context: vscode.ExtensionContext): void {
           deleteLabel
         );
         if (confirm === deleteLabel) {
-          panelManager.closeForCluster(cluster.id);
+          panelManager.closeForCluster(cluster.id, true);
           await controller.delete(cluster.id);
           void vscode.window.showInformationMessage(
             vscode.l10n.t("Cluster deleted: {0}", cluster.name)
@@ -368,54 +368,6 @@ export function activate(context: vscode.ExtensionContext): void {
           void vscode.window.showErrorMessage(result.error ?? "");
         }
       }
-    ),
-    // Inline "+" menus: one entry point per tree item that pops a QuickPick of
-    // the same actions available in the right-click context menu.
-    vscode.commands.registerCommand(
-      "streamlens.topicActions",
-      (arg: unknown) =>
-        pickAction(arg, [
-          {
-            label: vscode.l10n.t("Create Consumer"),
-            command: "streamlens.consumeMessages",
-          },
-          {
-            label: vscode.l10n.t("Create Producer"),
-            command: "streamlens.produceMessages",
-          },
-          {
-            label: vscode.l10n.t("Delete Topic"),
-            command: "streamlens.deleteTopic",
-          },
-        ])
-    ),
-    vscode.commands.registerCommand(
-      "streamlens.groupActions",
-      (arg: unknown) =>
-        pickAction(arg, [
-          {
-            label: vscode.l10n.t("View Details"),
-            command: "streamlens.openGroupDetail",
-          },
-          {
-            label: vscode.l10n.t("Delete Consumer Group"),
-            command: "streamlens.deleteConsumerGroup",
-          },
-        ])
-    ),
-    vscode.commands.registerCommand(
-      "streamlens.subjectActions",
-      (arg: unknown) =>
-        pickAction(arg, [
-          {
-            label: vscode.l10n.t("Edit Schema"),
-            command: "streamlens.editSchema",
-          },
-          {
-            label: vscode.l10n.t("Delete Schema"),
-            command: "streamlens.deleteSchema",
-          },
-        ])
     )
   );
 
@@ -451,27 +403,6 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     })
   );
-}
-
-/**
- * Shows a QuickPick of actions for a tree item and runs the chosen command,
- * forwarding the item as its argument. Backs the inline "+" tree buttons.
- */
-async function pickAction(
-  arg: unknown,
-  actions: { label: string; command: string }[]
-): Promise<void> {
-  const picked = await vscode.window.showQuickPick(
-    actions.map((a) => a.label),
-    { placeHolder: vscode.l10n.t("Select an action") }
-  );
-  if (!picked) {
-    return;
-  }
-  const action = actions.find((a) => a.label === picked);
-  if (action) {
-    await vscode.commands.executeCommand(action.command, arg);
-  }
 }
 
 /** Connects to a cluster with a progress notification and error surfacing. */

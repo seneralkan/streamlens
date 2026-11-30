@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { screen } from "@testing-library/react";
 import TopicDetailView from "../components/TopicDetailView";
 import type { TopicDetail } from "../../../shared/topic";
 import type { TopicSchemas } from "../../../shared/schema";
-import { renderWithI18n } from "../test/utils";
+import { renderWithI18n, postedMessages } from "../test/utils";
 
 const DETAIL: TopicDetail = {
   clusterId: "c1",
@@ -35,13 +36,30 @@ const DETAIL: TopicDetail = {
 };
 
 describe("TopicDetailView", () => {
-  it("renders the topic name, partition and config", () => {
+  it("renders the topic name, partitions and (on its tab) the config", async () => {
     renderWithI18n(
       <TopicDetailView clusterId="c1" topic="orders" detail={DETAIL} />
     );
     expect(screen.getAllByText("orders").length).toBeGreaterThan(0);
+    // Partitions is the default tab.
+    expect(screen.getByRole("tab", { name: /partitions/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    await userEvent.click(screen.getByRole("tab", { name: /configuration/i }));
     expect(screen.getByText("retention.ms")).toBeInTheDocument();
     expect(screen.getByDisplayValue("600000")).toBeInTheDocument();
+  });
+
+  it("opens a consumer tab for the topic", async () => {
+    renderWithI18n(
+      <TopicDetailView clusterId="c1" topic="orders" detail={DETAIL} />
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^consume$/i }));
+    expect(postedMessages).toContainEqual({
+      command: "openView",
+      payload: { view: "messageViewer", clusterId: "c1", topic: "orders" },
+    });
   });
 
   it("shows the associated schema subject when present", () => {

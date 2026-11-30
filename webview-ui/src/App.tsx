@@ -219,10 +219,10 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  // Full-bleed operational screens own their own header + internal scroll
-  // regions; document screens scroll as a single padded page. Both live inside
-  // a bounded, full-viewport flex column so overflow containers get a real
-  // height to scroll within.
+  // Every screen owns its header and scroll regions. Operational screens
+  // (consumer/producer) split into panes; document screens scroll as a page.
+  // Both live inside a bounded, full-viewport flex column so overflow
+  // containers get a real height to scroll within.
   const isFullBleed =
     route.view === "messageViewer" || route.view === "producer";
 
@@ -290,7 +290,7 @@ export default function App() {
           )}
         </div>
       ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto p-6">
+        <div className="flex-1 min-h-0 flex flex-col">
           {route.view === "welcome" && <Welcome version={version} />}
           {route.view === "clusterForm" && (
             <ClusterForm

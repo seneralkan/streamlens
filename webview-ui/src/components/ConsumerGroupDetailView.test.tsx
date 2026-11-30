@@ -34,7 +34,7 @@ describe("ConsumerGroupDetailView", () => {
     expect(screen.getByText(/loading consumer group/i)).toBeInTheDocument();
   });
 
-  it("renders lag, ownership and the partition table", () => {
+  it("renders the partition table grouped by topic, with owner and lag", () => {
     renderWithI18n(
       <ConsumerGroupDetailView
         clusterId="c1"
@@ -43,9 +43,13 @@ describe("ConsumerGroupDetailView", () => {
       />
     );
     expect(screen.getByText("orders-consumer")).toBeInTheDocument();
-    expect(screen.getByText(/partition ownership/i)).toBeInTheDocument();
-    expect(screen.getByText(/lag by offset/i)).toBeInTheDocument();
-    // Offset table shows the committed/end/lag numbers.
+    // Topic group row and its aggregated lag.
+    expect(screen.getByText("orders")).toBeInTheDocument();
+    expect(screen.getByText(/lag 6/i)).toBeInTheDocument();
+    // No member owns the partition.
+    expect(screen.getByText(/unassigned/i)).toBeInTheDocument();
+    // Committed / end offsets.
+    expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("10")).toBeInTheDocument();
   });
 
