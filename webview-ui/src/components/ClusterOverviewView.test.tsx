@@ -46,4 +46,22 @@ describe("ClusterOverviewView", () => {
       payload: { clusterId: "c1" },
     });
   });
+
+  it("opens the broker detail when a node id is clicked", async () => {
+    renderWithI18n(<ClusterOverviewView overview={CONNECTED} />);
+    await userEvent.click(screen.getByRole("button", { name: "1" }));
+    expect(postedMessages).toContainEqual({
+      command: "openView",
+      payload: { view: "brokerDetail", clusterId: "c1", brokerId: 1 },
+    });
+  });
+
+  it("opens the ACL viewer", async () => {
+    renderWithI18n(<ClusterOverviewView overview={CONNECTED} />);
+    await userEvent.click(screen.getByRole("button", { name: /acls/i }));
+    expect(postedMessages).toContainEqual({
+      command: "openView",
+      payload: { view: "acls", clusterId: "c1" },
+    });
+  });
 });

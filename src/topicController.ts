@@ -58,7 +58,7 @@ export class TopicController {
       if (!created) {
         return {
           ok: false,
-          message: `"${req.name}" zaten mevcut.`,
+          message: vscode.l10n.t('Topic "{0}" already exists.', req.name),
         };
       }
       return {

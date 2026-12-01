@@ -49,6 +49,20 @@ export default function ClusterOverviewView({
               label={t("common.edit")}
               onClick={() => post("editCluster")}
             />
+            {connected && (
+              <Button
+                variant="secondary"
+                icon="shield"
+                onClick={() =>
+                  vscode.postMessage({
+                    command: "openView",
+                    payload: { view: "acls", clusterId: overview.id },
+                  })
+                }
+              >
+                {t("overview.acls")}
+              </Button>
+            )}
             {connected ? (
               <Button
                 variant="secondary"
@@ -108,7 +122,25 @@ export default function ClusterOverviewView({
               <tbody>
                 {overview.brokers.map((b) => (
                   <tr key={b.nodeId}>
-                    <td className="sl-mono">{b.nodeId}</td>
+                    <td className="sl-mono">
+                      <button
+                        type="button"
+                        className="sl-link"
+                        title={t("overview.openBroker")}
+                        onClick={() =>
+                          vscode.postMessage({
+                            command: "openView",
+                            payload: {
+                              view: "brokerDetail",
+                              clusterId: overview.id,
+                              brokerId: b.nodeId,
+                            },
+                          })
+                        }
+                      >
+                        {b.nodeId}
+                      </button>
+                    </td>
                     <td className="sl-mono">{b.host}</td>
                     <td className="sl-mono">{b.port}</td>
                     <td>

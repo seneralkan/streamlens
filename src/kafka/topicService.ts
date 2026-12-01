@@ -1,4 +1,4 @@
-import type { Admin } from "kafkajs";
+import type { Admin, ConfigEntries } from "kafkajs";
 import { ConfigResourceTypes } from "kafkajs";
 import type {
   CreateTopicRequest,
@@ -38,7 +38,8 @@ export async function listTopics(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function mapConfigSource(source: number): TopicConfigSource {
+/** Normalises a Kafka `ConfigSource` to the UI's coarser source buckets. */
+export function mapConfigSource(source: number): TopicConfigSource {
   switch (source) {
     case 1:
       return "topic";
@@ -52,6 +53,20 @@ function mapConfigSource(source: number): TopicConfigSource {
     default:
       return "unknown";
   }
+}
+
+/** Maps describeConfigs entries to UI config entries, sorted by name. */
+export function toConfigEntries(entries: ConfigEntries[]): TopicConfigEntry[] {
+  return entries
+    .map((c) => ({
+      name: c.configName,
+      value: c.configValue,
+      source: mapConfigSource(c.configSource),
+      isDefault: c.isDefault,
+      isReadOnly: c.readOnly,
+      isSensitive: c.isSensitive,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Fetches partition placement, offsets and configs for a single topic. */
@@ -93,16 +108,7 @@ export async function getTopicDetail(
   const resource = configResponse.resources.find(
     (r) => r.resourceName === topic
   );
-  const configs: TopicConfigEntry[] = (resource?.configEntries ?? [])
-    .map((c) => ({
-      name: c.configName,
-      value: c.configValue,
-      source: mapConfigSource(c.configSource),
-      isDefault: c.isDefault,
-      isReadOnly: c.readOnly,
-      isSensitive: c.isSensitive,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const configs = toConfigEntries(resource?.configEntries ?? []);
 
   const totalMessages = partitions.reduce((sum, p) => sum + p.messageCount, 0);
 

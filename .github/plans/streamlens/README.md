@@ -58,9 +58,9 @@ streamlens/
 - ✅ Message Producer — key/value/headers, schema support
 - ✅ Message Consumer — real-time consume, seek by offset/timestamp, filtering
 - ✅ Schema Registry — Avro/Protobuf/JSON browse/validate
-- ✅ ACL Viewer — permission list
+- ✅ ACL Viewer — permission list (filterable, read-only) + broker config viewer
 - ✅ Serialization — Avro, Protobuf, JSON, String, binary deserializer
-- ✅ ZooKeeper/KRaft — metadata viewing
+- ⏳ ZooKeeper/KRaft — metadata viewing (not started)
 
 ## General Principles
 - **Security:** Credentials are stored only in `SecretStorage`; never write plaintext to logs/state.

@@ -9,6 +9,7 @@ import type { ClusterManager } from "../kafka/clusterManager";
 import type { TopicController } from "../topicController";
 import type { ConsumerGroupController } from "../consumerGroupController";
 import type { SchemaRegistryController } from "../schemaRegistryController";
+import type { BrokerController } from "../brokerController";
 import { MessageConsumerController } from "../messageConsumerController";
 import { MessageProducerController } from "../messageProducerController";
 import { ProducerPresetStore } from "../presets/producerPresetStore";
@@ -22,6 +23,7 @@ export interface PanelDeps {
   topics: TopicController;
   groups: ConsumerGroupController;
   schemas: SchemaRegistryController;
+  brokers: BrokerController;
 }
 
 /**
@@ -36,6 +38,10 @@ function panelKeyFor(route: WebviewRoute): string {
       return `overview:${route.clusterId}`;
     case "schemaRegistry":
       return `schema:${route.clusterId}`;
+    case "acls":
+      return `acls:${route.clusterId}`;
+    case "brokerDetail":
+      return `broker:${route.clusterId}:${route.brokerId}`;
     case "createTopic":
       return `createTopic:${route.clusterId}`;
     case "topicDetail":
@@ -83,6 +89,14 @@ function panelTitleFor(
       return vscode.l10n.t("Produce · {0}", route.topic);
     case "schemaRegistry":
       return vscode.l10n.t("Schemas · {0}", clusterName(route.clusterId));
+    case "acls":
+      return vscode.l10n.t("ACLs · {0}", clusterName(route.clusterId));
+    case "brokerDetail":
+      return vscode.l10n.t(
+        "Broker {0} · {1}",
+        route.brokerId,
+        clusterName(route.clusterId)
+      );
     default:
       return "StreamLens";
   }
@@ -103,6 +117,8 @@ function panelIconFor(
     messageViewer: "consumer",
     producer: "producer",
     schemaRegistry: "schema",
+    brokerDetail: "broker",
+    acls: "acl",
   };
   const file = `${names[route.view]}.svg`;
   return {
@@ -197,6 +213,7 @@ export class StreamLensPanel {
   private readonly topics: TopicController;
   private readonly groups: ConsumerGroupController;
   private readonly schemas: SchemaRegistryController;
+  private readonly brokers: BrokerController;
   // Per-panel sessions so concurrent consume/produce never collide.
   private readonly consumer: MessageConsumerController;
   private readonly producer: MessageProducerController;
@@ -214,6 +231,7 @@ export class StreamLensPanel {
     this.topics = deps.topics;
     this.groups = deps.groups;
     this.schemas = deps.schemas;
+    this.brokers = deps.brokers;
     this.consumer = new MessageConsumerController(deps.manager, deps.schemas);
     this.producer = new MessageProducerController(deps.manager, deps.schemas);
     this.presets = new ProducerPresetStore(deps.context.globalState);
@@ -336,6 +354,10 @@ export class StreamLensPanel {
       await this.postTopicDetail(route.clusterId, route.topic);
     } else if (route.view === "consumerGroupDetail") {
       await this.postGroupDetail(route.clusterId, route.groupId);
+    } else if (route.view === "brokerDetail") {
+      await this.postBrokerDetail(route.clusterId, route.brokerId);
+    } else if (route.view === "acls") {
+      await this.postAcls(route.clusterId);
     } else if (route.view === "schemaRegistry") {
       await this.postSubjects(route.clusterId);
       await this.postClusterTopics(route.clusterId);
@@ -343,6 +365,19 @@ export class StreamLensPanel {
         await this.postSubjectDetail(route.clusterId, route.editSubject);
       }
     }
+  }
+
+  private async postBrokerDetail(
+    clusterId: string,
+    brokerId: number
+  ): Promise<void> {
+    const detail = await this.brokers.detail(clusterId, brokerId);
+    this.post({ command: "brokerDetail", payload: detail });
+  }
+
+  private async postAcls(clusterId: string): Promise<void> {
+    const acls = await this.brokers.acls(clusterId);
+    this.post({ command: "aclList", payload: acls });
   }
 
   private async postSubjects(clusterId: string): Promise<void> {
@@ -542,6 +577,17 @@ export class StreamLensPanel {
         if (form) {
           this.navigate({ view: "clusterForm", mode: "edit", form });
         }
+        return;
+      }
+      case "requestBrokerDetail": {
+        await this.postBrokerDetail(
+          message.payload.clusterId,
+          message.payload.brokerId
+        );
+        return;
+      }
+      case "requestAcls": {
+        await this.postAcls(message.payload.clusterId);
         return;
       }
       case "openView": {

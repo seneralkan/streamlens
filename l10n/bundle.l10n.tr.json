@@ -70,5 +70,12 @@
   "Edit Cluster": "Cluster'ı Düzenle",
   "New Cluster": "Yeni Cluster",
   "New Topic · {0}": "Yeni Topic · {0}",
-  "Schemas · {0}": "Şemalar · {0}"
+  "Schemas · {0}": "Şemalar · {0}",
+  "ACLs · {0}": "ACL'ler · {0}",
+  "Broker {0} · {1}": "Broker {0} · {1}",
+  "Broker Detail": "Broker Detayı",
+  "ACLs": "ACL'ler",
+  "Open ACLs": "ACL'leri Aç",
+  "Topic \"{0}\" already exists.": "\"{0}\" topic'i zaten mevcut.",
+  "Failed to decode Protobuf: {0}": "Protobuf çözümlenemedi: {0}"
 }

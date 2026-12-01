@@ -20,5 +20,7 @@
   "cmd.openSchemaRegistry.title": "Schema Registry'yi Aç",
   "cmd.createSchema.title": "Yeni Şema",
   "cmd.editSchema.title": "Şemayı Düzenle",
-  "cmd.deleteSchema.title": "Şemayı Sil"
+  "cmd.deleteSchema.title": "Şemayı Sil",
+  "cmd.openBrokerDetail.title": "Broker Detayı",
+  "cmd.openAcls.title": "ACL'leri Aç"
 }

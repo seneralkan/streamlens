@@ -20,9 +20,9 @@
 - Cluster metadata panel (mode + controller/quorum information).
 
 ## Acceptance Criteria
-- [ ] ACLs are listed correctly and can be filtered.
+- [x] ACLs are listed correctly and can be filtered.
 - [ ] Controller/quorum information is shown for KRaft clusters.
-- [ ] A clear warning is shown for clusters without ACL permissions (no crash).
+- [x] A clear warning is shown for clusters without ACL permissions (no crash).
 
 ## Risks / Notes
 - KafkaJS support for ACL/metadata may be limited; write additional queries through

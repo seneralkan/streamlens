@@ -55,7 +55,7 @@ export const protobufDeserializer: Deserializer = {
       return {
         text: buffer.toString("hex"),
         format: "hex",
-        error: `Protobuf çözümlenemedi: ${toMessage(err)}`,
+        error: l10n.t("Failed to decode Protobuf: {0}", toMessage(err)),
       };
     }
   },

@@ -6,6 +6,7 @@
  */
 
 import type { SaslMechanism, SecurityProtocol } from "./connection";
+import type { TopicConfigEntry } from "./topic";
 
 /** Live connection state for a cluster. */
 export type ConnectionStatus =
@@ -20,6 +21,22 @@ export interface BrokerInfo {
   host: string;
   port: number;
   isController: boolean;
+}
+
+/**
+ * A broker's configuration as shown in the broker detail panel. Config entries
+ * share the topic config shape (name, value, source, read-only, sensitive).
+ */
+export interface BrokerDetail {
+  clusterId: string;
+  nodeId: number;
+  /** Undefined when the broker is no longer in the cluster metadata. */
+  host?: string;
+  port?: number;
+  isController: boolean;
+  configs: TopicConfigEntry[];
+  /** Present when the configs could not be loaded. */
+  error?: string;
 }
 
 /** Aggregated cluster overview data shown in the overview panel. */
