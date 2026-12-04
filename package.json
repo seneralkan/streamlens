@@ -434,12 +434,12 @@
     "@typescript-eslint/eslint-plugin": "^8.68.0",
     "@typescript-eslint/parser": "^8.68.0",
     "@vscode/vsce": "^4.1.1",
-    "esbuild": "^0.20.2",
+    "esbuild": "^0.28.2",
     "eslint": "^8.57.0",
     "ovsx": "^1.4.0",
     "prettier": "^3.2.5",
     "typescript": "^5.4.3",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "avsc": "^5.7.9",
