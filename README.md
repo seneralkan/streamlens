@@ -18,6 +18,24 @@ panels for rich details and message operations.
   </a>
 </p>
 
+## See it in action
+
+**Add and connect a cluster** — brokers, Schema Registry and the topic tree in seconds.
+
+<p align="center"><img src="resources/demo/connect.gif" width="100%" alt="Adding a Kafka cluster in StreamLens and browsing its topics" /></p>
+
+**Consume messages** — JSON and Avro (decoded via Schema Registry), live, with per-column filters.
+
+<p align="center"><img src="resources/demo/consume.gif" width="100%" alt="Consuming JSON orders and Avro payments in StreamLens" /></p>
+
+**Consumer group lag & offset reset** — per-partition lag bars and a preview before any reset is applied.
+
+<p align="center"><img src="resources/demo/groups.gif" width="100%" alt="Inspecting consumer group lag and previewing an offset reset" /></p>
+
+**Produce messages** — key, value and headers with serializer choice, results listed with partition and offset.
+
+<p align="center"><img src="resources/demo/produce.gif" width="100%" alt="Producing JSON messages to a topic with StreamLens" /></p>
+
 ## How it works
 
 StreamLens runs entirely inside VS Code — no Docker image or separate IDE needed.

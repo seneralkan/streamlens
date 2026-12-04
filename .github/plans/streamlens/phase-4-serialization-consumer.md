@@ -24,10 +24,10 @@ and schema registry.
 - A message viewer that consumes live data and supports seek/filter.
 
 ## Acceptance Criteria
-- [ ] String/JSON/binary/Avro/Protobuf messages are deserialized correctly.
-- [ ] Seek by offset and timestamp reads from the correct position.
-- [ ] Filtering (key/value/header) returns the expected results.
-- [ ] The UI remains responsive with 10k+ messages (virtualization).
+- [x] String/JSON/binary/Avro/Protobuf messages are deserialized correctly.
+- [x] Seek by offset and timestamp reads from the correct position.
+- [x] Filtering (key/value/header) returns the expected results.
+- [x] The UI remains responsive with 10k+ messages (virtualization).
 
 ## Risks / Notes
 - Avro/Protobuf schema source: integrate with the Phase 6 schema registry; until then,

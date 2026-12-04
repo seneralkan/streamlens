@@ -17,10 +17,10 @@
 - Lag table in the details panel; end-to-end reset offset flow (with confirmation).
 
 ## Acceptance Criteria
-- [ ] Groups and their states are listed correctly.
-- [ ] Lag is calculated and displayed correctly per partition.
-- [ ] Reset offset (4 modes) works with preview + confirmation and shows its impact.
-- [ ] An appropriate warning is shown when reset is attempted on an active group.
+- [x] Groups and their states are listed correctly.
+- [x] Lag is calculated and displayed correctly per partition.
+- [x] Reset offset (4 modes) works with preview + confirmation and shows its impact.
+- [x] An appropriate warning is shown when reset is attempted on an active group.
 
 ## Risks / Notes
 - Offset reset is generally rejected for an active (member-present) group → show a clear message.

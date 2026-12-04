@@ -28,3 +28,4 @@ webview-ui/*.config.js
 webview-ui/*.tsbuildinfo
 resources/icon.svg
 *.vsix
+resources/demo/**

@@ -38,18 +38,20 @@ streamlens/
 ```
 
 ## Phase Map
-| Phase | Title | Dependencies |
-|-----|--------|-----------|
-| [0](phase-0-foundations.md) | Foundations & Scaffolding | — |
-| [1](phase-1-cluster-management.md) | Cluster Management | 0 |
-| [2](phase-2-topic-browser.md) | Topic Browser | 1 |
-| [3](phase-3-consumer-groups.md) | Consumer Groups | 1 |
-| [4](phase-4-serialization-consumer.md) | Serialization & Message Consumer | 2 |
-| [5](phase-5-message-producer.md) | Message Producer | 4 |
-| [5.5](phase-5.5-ui-hardening.md) | UI/UX Hardening (scroll, multi-panel, logo, i18n, semantic tokens) | 1–5 |
-| [6](phase-6-schema-registry.md) | Schema Registry | 4 |
-| [7](phase-7-acl-metadata.md) | ACL Viewer & KRaft/ZooKeeper Metadata | 1 |
-| [8](phase-8-polish-release.md) | Polish, UX & Release | 3,5,6,7 |
+| Phase | Title | Dependencies | Status |
+|-----|--------|-----------|--------|
+| [0](phase-0-foundations.md) | Foundations & Scaffolding | — | ✅ Done |
+| [1](phase-1-cluster-management.md) | Cluster Management | 0 | ✅ Done |
+| [2](phase-2-topic-browser.md) | Topic Browser | 1 | ✅ Done |
+| [3](phase-3-consumer-groups.md) | Consumer Groups | 1 | ✅ Done |
+| [4](phase-4-serialization-consumer.md) | Serialization & Message Consumer | 2 | ✅ Done |
+| [5](phase-5-message-producer.md) | Message Producer | 4 | ✅ Done |
+| [5.5](phase-5.5-ui-hardening.md) | UI/UX Hardening (scroll, multi-panel, logo, i18n, semantic tokens) | 1–5 | ✅ Done |
+| [6](phase-6-schema-registry.md) | Schema Registry | 4 | ✅ Done |
+| [7](phase-7-acl-metadata.md) | ACL Viewer & KRaft/ZooKeeper Metadata | 1 | ✅ ACL viewer done (v1.2.0); metadata moved to 9 |
+| [8](phase-8-polish-release.md) | Polish, UX & Release | 3,5,6,7 | ✅ Done — on Marketplace + Open VSX since v1.0.0 |
+| [9](phase-9-kraft-zookeeper-metadata.md) | KRaft/ZooKeeper Metadata Viewer (closes Phase 7 metadata scope) | 1,7 | ⏳ Planned (next) |
+| [10](phase-10-agentic-integration.md) | Agentic Integration (MCP server, skills, verify CLI, Homebrew) | 1–8 (9 optional) | ⏳ Planned |
 
 ## Covered Features
 - ✅ Cluster Management — multi-cluster, broker list, cluster health
@@ -60,7 +62,8 @@ streamlens/
 - ✅ Schema Registry — Avro/Protobuf/JSON browse/validate
 - ✅ ACL Viewer — permission list (filterable, read-only) + broker config viewer
 - ✅ Serialization — Avro, Protobuf, JSON, String, binary deserializer
-- ⏳ ZooKeeper/KRaft — metadata viewing (not started)
+- ⏳ ZooKeeper/KRaft — metadata viewing (planned in [Phase 9](phase-9-kraft-zookeeper-metadata.md))
+- ⏳ Agentic integration — MCP server, skills, `streamlens verify` CLI (planned in [Phase 10](phase-10-agentic-integration.md))
 
 ## General Principles
 - **Security:** Credentials are stored only in `SecretStorage`; never write plaintext to logs/state.

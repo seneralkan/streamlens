@@ -25,10 +25,10 @@ list, and cluster health.
 - The cluster overview panel is populated with real broker data.
 
 ## Acceptance Criteria
-- [ ] A new cluster can be added and saved with auth; credentials are in SecretStorage.
-- [ ] TreeView correctly shows brokers and connection status.
-- [ ] The overview panel shows controller and broker counts from real data.
-- [ ] Connection errors are reported clearly to the user (no crash).
+- [x] A new cluster can be added and saved with auth; credentials are in SecretStorage.
+- [x] TreeView correctly shows brokers and connection status.
+- [x] The overview panel shows controller and broker counts from real data.
+- [x] Connection errors are reported clearly to the user (no crash).
 
 ## Risks / Notes
 - Handle SASL/SSL certificate paths and secrets carefully (do not write them to logs).

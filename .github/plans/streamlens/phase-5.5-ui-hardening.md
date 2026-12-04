@@ -121,17 +121,17 @@ contrast can degrade across theme switches.
 - Collapsible/resizable form sections and a hardened semantic-token theme layer.
 
 ## Acceptance Criteria
-- [ ] Consumer & Producer views scroll independently (config aside + data table) with no clipping.
-- [ ] Opening a consumer for topic A and a producer for topic B yields **two** editor tabs, both
+- [x] Consumer & Producer views scroll independently (config aside + data table) with no clipping.
+- [x] Opening a consumer for topic A and a producer for topic B yields **two** editor tabs, both
       live simultaneously, each with its own session and a descriptive title.
-- [ ] Re-opening the same operation reveals the existing tab instead of creating a duplicate.
-- [ ] The Activity Bar/view icon and Welcome header show the new StreamLens logo; `vsce`-style
+- [x] Re-opening the same operation reveals the existing tab instead of creating a duplicate.
+- [x] The Activity Bar/view icon and Welcome header show the new StreamLens logo; `vsce`-style
       packaging picks up the 128×128 icon.
-- [ ] Switching VS Code UI language between `en` and `tr` changes all migrated UI strings; unknown
+- [x] Switching VS Code UI language between `en` and `tr` changes all migrated UI strings; unknown
       locales fall back to `en`.
-- [ ] Forms render as collapsible/resizable sections; borders/backgrounds/focus remain legible in
+- [x] Forms render as collapsible/resizable sections; borders/backgrounds/focus remain legible in
       light, dark, and high-contrast themes.
-- [ ] `npm run compile`, `lint`, and `build` all pass; existing screens keep working.
+- [x] `npm run compile`, `lint`, and `build` all pass; existing screens keep working.
 
 ## Risks / Notes
 - **Multi-panel = the riskiest item.** Per-panel sessions must not leak ephemeral consumer groups

@@ -41,12 +41,12 @@ topic's schema on the Topic Detail page, and connect schema-aware ser-de.
 - Consumer "Schema Registry (auto)" deserializer that decodes Confluent-framed Avro by id.
 
 ## Acceptance Criteria
-- [ ] With a registry configured, the tree lists subjects and the panel shows versions.
-- [ ] Avro/Protobuf/JSON schemas display correctly (formatted), with compatibility level.
-- [ ] Topic Detail shows the topic's key/value schema (or a graceful empty/not-configured state).
-- [ ] Confluent wire-format Avro messages are auto-decoded by schema id in the consumer.
-- [ ] Compatibility check returns the expected result.
-- [ ] All Schema Registry UI is hidden/graceful when `schemaRegistryUrl` is unset.
+- [x] With a registry configured, the tree lists subjects and the panel shows versions.
+- [x] Avro/Protobuf/JSON schemas display correctly (formatted), with compatibility level.
+- [x] Topic Detail shows the topic's key/value schema (or a graceful empty/not-configured state).
+- [x] Confluent wire-format Avro messages are auto-decoded by schema id in the consumer.
+- [x] Compatibility check returns the expected result.
+- [x] All Schema Registry UI is hidden/graceful when `schemaRegistryUrl` is unset.
 
 ## Testing (no local registry available)
 - The user has **no Schema Registry running locally** - only a Confluent Kafka broker

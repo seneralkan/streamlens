@@ -19,10 +19,10 @@
 - Create/delete topic flows work end to end.
 
 ## Acceptance Criteria
-- [ ] The topic list loads efficiently on large clusters (hundreds of topics).
-- [ ] Partition details (leader/ISR/offset) are displayed correctly.
-- [ ] Config edits are saved and applied to the cluster.
-- [ ] Create/delete topic works with validation and error handling.
+- [x] The topic list loads efficiently on large clusters (hundreds of topics).
+- [x] Partition details (leader/ISR/offset) are displayed correctly.
+- [x] Config edits are saved and applied to the cluster.
+- [x] Create/delete topic works with validation and error handling.
 
 ## Risks / Notes
 - UI virtualization may be needed with a high topic count (at minimum, pagination before Phase 8).
