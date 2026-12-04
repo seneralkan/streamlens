@@ -14,9 +14,12 @@ export type DeserializerId =
   | "protobuf"
   | "schema-registry";
 
-/** Human labels for the deserializer picker. */
+/**
+ * Human labels for the deserializer picker. Format names are not translated;
+ * the webview localises "auto" via the `serde.auto` i18n key.
+ */
 export const DESERIALIZER_LABELS: Record<DeserializerId, string> = {
-  auto: "Otomatik",
+  auto: "Auto",
   string: "String (UTF-8)",
   json: "JSON",
   hex: "Hex",

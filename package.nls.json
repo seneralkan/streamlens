@@ -20,5 +20,7 @@
   "cmd.openSchemaRegistry.title": "Open Schema Registry",
   "cmd.createSchema.title": "New Schema",
   "cmd.editSchema.title": "Edit Schema",
-  "cmd.deleteSchema.title": "Delete Schema"
+  "cmd.deleteSchema.title": "Delete Schema",
+  "cmd.openBrokerDetail.title": "Broker Detail",
+  "cmd.openAcls.title": "Open ACLs"
 }

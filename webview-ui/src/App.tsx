@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { onHostMessage, vscode } from "./vscode";
 import type { WebviewRoute } from "../../shared/messaging";
 import type {
+  BrokerDetail,
   ClusterOverview,
   ConnectionResult,
 } from "../../shared/cluster";
+import type { AclList } from "../../shared/acl";
 import type { TopicActionResult, TopicDetail } from "../../shared/topic";
 import type {
   ConsumerGroupDetail,
@@ -37,6 +39,8 @@ import ConsumerGroupDetailView from "./components/ConsumerGroupDetailView";
 import MessageViewer from "./components/MessageViewer";
 import ProducerView from "./components/ProducerView";
 import SchemaRegistryView from "./components/SchemaRegistryView";
+import BrokerDetailView from "./components/BrokerDetailView";
+import AclView from "./components/AclView";
 import { I18nProvider, normalizeLocale, type Locale } from "./i18n";
 
 /** Hard cap on the viewer ring buffer regardless of user setting. */
@@ -47,6 +51,8 @@ export default function App() {
   const [locale, setLocale] = useState<Locale>("en");
   const [route, setRoute] = useState<WebviewRoute>({ view: "welcome" });
   const [overview, setOverview] = useState<ClusterOverview | undefined>();
+  const [brokerDetail, setBrokerDetail] = useState<BrokerDetail | undefined>();
+  const [acls, setAcls] = useState<AclList | undefined>();
   const [testResult, setTestResult] = useState<ConnectionResult | undefined>();
   const [saveResult, setSaveResult] = useState<ConnectionResult | undefined>();
   const [topicDetail, setTopicDetail] = useState<TopicDetail | undefined>();
@@ -109,6 +115,12 @@ export default function App() {
           if (message.payload.view !== "clusterOverview") {
             setOverview(undefined);
           }
+          if (message.payload.view !== "brokerDetail") {
+            setBrokerDetail(undefined);
+          }
+          if (message.payload.view !== "acls") {
+            setAcls(undefined);
+          }
           if (message.payload.view !== "topicDetail") {
             setTopicDetail(undefined);
           }
@@ -145,6 +157,12 @@ export default function App() {
           break;
         case "clusterOverview":
           setOverview(message.payload);
+          break;
+        case "brokerDetail":
+          setBrokerDetail(message.payload);
+          break;
+        case "aclList":
+          setAcls(message.payload);
           break;
         case "testResult":
           setTestResult(message.payload);
@@ -302,6 +320,16 @@ export default function App() {
           )}
           {route.view === "clusterOverview" && (
             <ClusterOverviewView overview={overview} />
+          )}
+          {route.view === "brokerDetail" && (
+            <BrokerDetailView
+              clusterId={route.clusterId}
+              brokerId={route.brokerId}
+              detail={brokerDetail}
+            />
+          )}
+          {route.view === "acls" && (
+            <AclView clusterId={route.clusterId} acls={acls} />
           )}
           {route.view === "topicDetail" && (
             <TopicDetailView

@@ -1,5 +1,13 @@
 /** Display formatters shared by the stream (consumer/producer) screens. */
 
+import { DESERIALIZER_LABELS, type DeserializerId } from "../../shared/message";
+import type { TranslateFn } from "./i18n";
+
+/** Picker label for a (de)serializer; only "auto" is a translatable word. */
+export function serdeLabel(id: DeserializerId, t: TranslateFn): string {
+  return id === "auto" ? t("serde.auto") : DESERIALIZER_LABELS[id];
+}
+
 /** Collapses whitespace and truncates a payload for a single table row. */
 export function preview(text: string | null): string {
   if (text === null) {

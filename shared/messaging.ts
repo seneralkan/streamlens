@@ -6,7 +6,9 @@
  * as discriminated unions keyed by `command`.
  */
 
+import type { AclList } from "./acl";
 import type {
+  BrokerDetail,
   ClusterFormData,
   ClusterOverview,
   ConnectionResult,
@@ -47,6 +49,8 @@ export type WebviewRoute =
   | { view: "welcome" }
   | { view: "clusterForm"; mode: "add" | "edit"; form?: ClusterFormData }
   | { view: "clusterOverview"; clusterId: string }
+  | { view: "brokerDetail"; clusterId: string; brokerId: number }
+  | { view: "acls"; clusterId: string }
   | { view: "topicDetail"; clusterId: string; topic: string }
   | { view: "createTopic"; clusterId: string }
   | { view: "consumerGroupDetail"; clusterId: string; groupId: string }
@@ -64,6 +68,11 @@ export type WebviewToHostMessage =
   | { command: "connectCluster"; payload: { clusterId: string } }
   | { command: "disconnectCluster"; payload: { clusterId: string } }
   | { command: "editCluster"; payload: { clusterId: string } }
+  | {
+      command: "requestBrokerDetail";
+      payload: { clusterId: string; brokerId: number };
+    }
+  | { command: "requestAcls"; payload: { clusterId: string } }
   | { command: "requestTopicDetail"; payload: { clusterId: string; topic: string } }
   | {
       command: "updateTopicConfig";
@@ -140,6 +149,8 @@ export type HostToWebviewMessage =
   | { command: "init"; payload: { version: string; locale: string } }
   | { command: "navigate"; payload: WebviewRoute }
   | { command: "clusterOverview"; payload: ClusterOverview }
+  | { command: "brokerDetail"; payload: BrokerDetail }
+  | { command: "aclList"; payload: AclList }
   | { command: "testResult"; payload: ConnectionResult }
   | { command: "saveResult"; payload: ConnectionResult }
   | { command: "topicDetail"; payload: TopicDetail }

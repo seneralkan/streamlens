@@ -30,7 +30,8 @@ import {
 
 type TopicTab = "partitions" | "configuration" | "schema";
 
-const SOURCE_LABEL_KEY: Record<TopicConfigEntry["source"], string> = {
+/** i18n keys for config sources; shared with the broker detail view. */
+export const SOURCE_LABEL_KEY: Record<TopicConfigEntry["source"], string> = {
   topic: "topic.configSource.topic",
   "dynamic-broker": "topic.configSource.dynamicBroker",
   "static-broker": "topic.configSource.staticBroker",

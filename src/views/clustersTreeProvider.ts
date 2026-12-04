@@ -19,6 +19,7 @@ type TreeNode =
   | ConsumerGroupTreeItem
   | SchemaRegistryTreeItem
   | SubjectTreeItem
+  | AclsTreeItem
   | HintTreeItem;
 
 const STATUS_ICON: Record<
@@ -94,6 +95,25 @@ export class BrokerTreeItem extends vscode.TreeItem {
     this.iconPath = new vscode.ThemeIcon(
       broker.isController ? "star-full" : "vm"
     );
+    this.command = {
+      command: "streamlens.openBrokerDetail",
+      title: vscode.l10n.t("Broker Detail"),
+      arguments: [this],
+    };
+  }
+}
+
+/** The cluster's ACL bindings. Selecting it opens the ACL viewer. */
+export class AclsTreeItem extends vscode.TreeItem {
+  constructor(public readonly clusterId: string) {
+    super(vscode.l10n.t("ACLs"), vscode.TreeItemCollapsibleState.None);
+    this.contextValue = "streamlens.acls";
+    this.iconPath = new vscode.ThemeIcon("shield");
+    this.command = {
+      command: "streamlens.openAcls",
+      title: vscode.l10n.t("Open ACLs"),
+      arguments: [this],
+    };
   }
 }
 
@@ -293,6 +313,7 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
         "server",
         overview?.brokers.length
       ),
+      new AclsTreeItem(element.connection.id),
     ];
     // Schema Registry is only relevant when the cluster has one configured.
     if (element.connection.schemaRegistryUrl?.trim()) {

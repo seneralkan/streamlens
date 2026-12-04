@@ -10,11 +10,16 @@ import type {
   ProducerPreset,
   ProduceStatus,
 } from "../../../shared/message";
-import { DESERIALIZER_LABELS } from "../../../shared/message";
 import type { SchemaVersionInfo, TopicSchemas } from "../../../shared/schema";
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
-import { formatBytes, formatElapsed, formatTs, preview } from "../format";
+import {
+  formatBytes,
+  formatElapsed,
+  formatTs,
+  preview,
+  serdeLabel,
+} from "../format";
 import {
   Button,
   Checkbox,
@@ -458,7 +463,7 @@ export default function ProducerView({
 
   const serializerOptions = SERIALIZER_IDS.map((id) => (
     <option key={id} value={id}>
-      {DESERIALIZER_LABELS[id]}
+      {serdeLabel(id, t)}
     </option>
   ));
 

@@ -5,6 +5,7 @@ import { ClusterController } from "./clusterController";
 import { TopicController } from "./topicController";
 import { ConsumerGroupController } from "./consumerGroupController";
 import { SchemaRegistryController } from "./schemaRegistryController";
+import { BrokerController } from "./brokerController";
 import {
   ClustersTreeProvider,
   ClusterTreeItem,
@@ -13,6 +14,8 @@ import {
   ConsumerGroupTreeItem,
   SchemaRegistryTreeItem,
   SubjectTreeItem,
+  BrokerTreeItem,
+  AclsTreeItem,
 } from "./views/clustersTreeProvider";
 import { PanelManager } from "./panels/streamLensPanel";
 import { registerCompressionCodecs } from "./kafka/compressionCodecs";
@@ -30,6 +33,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const topics = new TopicController(manager);
   const groups = new ConsumerGroupController(manager);
   const schemas = new SchemaRegistryController(store);
+  const brokers = new BrokerController(manager);
   const clustersProvider = new ClustersTreeProvider(
     store,
     manager,
@@ -45,6 +49,7 @@ export function activate(context: vscode.ExtensionContext): void {
     topics,
     groups,
     schemas,
+    brokers,
   });
   const panelManager = panels;
 
@@ -81,7 +86,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const resolveConnectedClusterId = async (
     arg: unknown
   ): Promise<string | undefined> => {
-    if (arg instanceof CategoryTreeItem) {
+    if (arg instanceof CategoryTreeItem || arg instanceof AclsTreeItem) {
       return arg.clusterId;
     }
     if (arg instanceof ClusterTreeItem) {
@@ -188,6 +193,27 @@ export function activate(context: vscode.ExtensionContext): void {
             view: "clusterOverview",
             clusterId: cluster.id,
           });
+        }
+      }
+    ),
+    vscode.commands.registerCommand(
+      "streamlens.openBrokerDetail",
+      (arg: unknown) => {
+        if (arg instanceof BrokerTreeItem) {
+          panelManager.open({
+            view: "brokerDetail",
+            clusterId: arg.clusterId,
+            brokerId: arg.broker.nodeId,
+          });
+        }
+      }
+    ),
+    vscode.commands.registerCommand(
+      "streamlens.openAcls",
+      async (arg: unknown) => {
+        const clusterId = await resolveConnectedClusterId(arg);
+        if (clusterId) {
+          panelManager.open({ view: "acls", clusterId });
         }
       }
     ),

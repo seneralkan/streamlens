@@ -6,11 +6,16 @@ import type {
   ConsumeStatus,
   DeserializerId,
 } from "../../../shared/message";
-import { DESERIALIZER_LABELS } from "../../../shared/message";
 import type { TopicSchemas } from "../../../shared/schema";
 import { vscode } from "../vscode";
 import { useT } from "../i18n";
-import { formatBytes, formatElapsed, formatTs, preview } from "../format";
+import {
+  formatBytes,
+  formatElapsed,
+  formatTs,
+  preview,
+  serdeLabel,
+} from "../format";
 import {
   Button,
   IconButton,
@@ -186,7 +191,7 @@ export default function MessageViewer({
 
   const deserializerOptions = DESERIALIZER_IDS.map((id) => (
     <option key={id} value={id}>
-      {DESERIALIZER_LABELS[id]}
+      {serdeLabel(id, t)}
     </option>
   ));
 

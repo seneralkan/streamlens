@@ -111,6 +111,18 @@
         "icon": "$(dashboard)"
       },
       {
+        "command": "streamlens.openBrokerDetail",
+        "title": "%cmd.openBrokerDetail.title%",
+        "category": "StreamLens",
+        "icon": "$(server)"
+      },
+      {
+        "command": "streamlens.openAcls",
+        "title": "%cmd.openAcls.title%",
+        "category": "StreamLens",
+        "icon": "$(shield)"
+      },
+      {
         "command": "streamlens.createTopic",
         "title": "%cmd.createTopic.title%",
         "category": "StreamLens",
@@ -222,6 +234,16 @@
           "group": "1_connection@2"
         },
         {
+          "command": "streamlens.openAcls",
+          "when": "view == streamlens.clusters && viewItem == streamlens.cluster.connected",
+          "group": "1_connection@3"
+        },
+        {
+          "command": "streamlens.openBrokerDetail",
+          "when": "view == streamlens.clusters && viewItem == streamlens.broker",
+          "group": "1_broker@0"
+        },
+        {
           "command": "streamlens.editCluster",
           "when": "view == streamlens.clusters && viewItem =~ /streamlens.cluster/",
           "group": "2_manage@1"
@@ -325,6 +347,10 @@
         },
         {
           "command": "streamlens.openTopicDetail",
+          "when": "false"
+        },
+        {
+          "command": "streamlens.openBrokerDetail",
           "when": "false"
         },
         {

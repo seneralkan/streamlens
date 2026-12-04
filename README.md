@@ -36,7 +36,10 @@ StreamLens runs entirely inside VS Code — no Docker image or separate IDE need
    partitions/configs, produce messages (with schema support), consume in real
    time with offset/timestamp seeking, per-column filters and a resizable
    record detail pane, and inspect/validate schemas.
-5. **Monitor & fix** — track consumer group lag per partition (owner, committed,
+5. **Inspect security & brokers** — open **ACLs** from a connected cluster to
+   filter bindings by principal, resource, operation and permission; click a
+   broker to see its configuration and where each value comes from.
+6. **Monitor & fix** — track consumer group lag per partition (owner, committed,
    end, lag and an inline lag bar), then reset offsets (earliest/latest/timestamp/
    specific) with a preview and post-reset verification.
 
@@ -51,7 +54,8 @@ and schemas surface without manual reloads.
 - **Message Producer** — Send messages with key/value/headers and schema support
 - **Message Consumer** — Real-time consume, seek by offset/timestamp, and filtering
 - **Schema Registry** — Browse/validate Avro/Protobuf/JSON schemas
-- **ACL Viewer** — Permission list
+- **ACL Viewer** — Filterable, read-only list of ACL bindings
+- **Broker Config** — Per-broker configuration (static, dynamic, default)
 - **Serialization** — Avro, Protobuf, JSON, String, binary deserializer
 - **ZooKeeper/KRaft** — Metadata viewing
 
