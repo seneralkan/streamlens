@@ -17,10 +17,10 @@
 - Quick resend using templates/history.
 
 ## Acceptance Criteria
-- [ ] A message produced with key/value/headers appears in the selected topic and consumer.
-- [ ] Produce with an Avro/Protobuf schema rejects payloads that do not match the schema.
-- [ ] Sending to a specific partition works.
-- [ ] The send result (ack/offset or error) is clearly shown to the user.
+- [x] A message produced with key/value/headers appears in the selected topic and consumer.
+- [x] Produce with an Avro/Protobuf schema rejects payloads that do not match the schema.
+- [x] Sending to a specific partition works.
+- [x] The send result (ack/offset or error) is clearly shown to the user.
 
 ## Risks / Notes
 - Schema-aware produce works with local schemas only until Phase 6 is complete.

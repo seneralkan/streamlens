@@ -30,11 +30,11 @@ and open-source project files on which all phases will be built.
 - Shared message type definitions and one example round-trip message (ping/pong).
 
 ## Acceptance Criteria
-- [ ] The extension loads with F5, and the StreamLens icon appears in the Activity Bar.
-- [ ] The example webview panel renders successfully with CSP+nonce (not blank).
-- [ ] The webview → host → webview ping/pong message works with type safety.
-- [ ] Lint and build commands pass cleanly.
-- [ ] Open-source files (LICENSE/README/CONTRIBUTING) are present.
+- [x] The extension loads with F5, and the StreamLens icon appears in the Activity Bar.
+- [x] The example webview panel renders successfully with CSP+nonce (not blank).
+- [x] The webview → host → webview ping/pong message works with type safety.
+- [x] Lint and build commands pass cleanly.
+- [x] Open-source files (LICENSE/README/CONTRIBUTING) are present.
 
 ## Risks / Notes
 - Vite asset names must be frozen; hashed names break URI mapping.
