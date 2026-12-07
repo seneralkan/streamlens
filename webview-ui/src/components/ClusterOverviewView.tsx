@@ -63,6 +63,20 @@ export default function ClusterOverviewView({
                 {t("overview.acls")}
               </Button>
             )}
+            {connected && (
+              <Button
+                variant="secondary"
+                icon="type-hierarchy"
+                onClick={() =>
+                  vscode.postMessage({
+                    command: "openView",
+                    payload: { view: "clusterMetadata", clusterId: overview.id },
+                  })
+                }
+              >
+                {t("overview.metadata")}
+              </Button>
+            )}
             {connected ? (
               <Button
                 variant="secondary"
@@ -83,6 +97,10 @@ export default function ClusterOverviewView({
           items={[
             { label: t("common.protocol"), value: overview.securityProtocol },
             { label: t("overview.brokers"), value: overview.brokers.length },
+            !!overview.mode && {
+              label: t("overview.mode"),
+              value: t(`metadata.mode.${overview.mode}`),
+            },
             {
               label: t("overview.controller"),
               value:

@@ -22,5 +22,6 @@
   "cmd.editSchema.title": "Edit Schema",
   "cmd.deleteSchema.title": "Delete Schema",
   "cmd.openBrokerDetail.title": "Broker Detail",
+  "cmd.openClusterMetadata.title": "Open Cluster Metadata",
   "cmd.openAcls.title": "Open ACLs"
 }

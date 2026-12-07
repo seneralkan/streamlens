@@ -7,6 +7,7 @@ import type {
   ConnectionStatus,
 } from "../../shared/cluster";
 import { createKafkaClient } from "./kafkaClientFactory";
+import { describeClusterMetadata } from "./metadataService";
 
 interface ManagedCluster {
   kafka: Kafka;
@@ -81,7 +82,7 @@ export class ClusterManager {
 
     try {
       await admin.connect();
-      const overview = await this.describeInternal(connection, admin);
+      const overview = await this.describeInternal(connection, kafka, admin);
       const managed = this.clusters.get(connection.id);
       if (managed) {
         managed.connectedSince = new Date();
@@ -121,22 +122,36 @@ export class ClusterManager {
     if (!managed || managed.status !== "connected") {
       throw new Error(vscode.l10n.t("Cluster is not connected."));
     }
-    const overview = await this.describeInternal(connection, managed.admin);
+    const overview = await this.describeInternal(
+      connection,
+      managed.kafka,
+      managed.admin
+    );
     managed.overview = overview;
     return overview;
   }
 
   private async describeInternal(
     connection: ClusterConnection,
+    kafka: Kafka,
     admin: Admin
   ): Promise<ClusterOverview> {
-    const cluster = await admin.describeCluster();
+    const [cluster, metadata] = await Promise.all([
+      admin.describeCluster(),
+      // Best effort: without it we fall back to the Metadata API controller.
+      describeClusterMetadata(kafka, connection.id).catch(() => undefined),
+    ]);
+    // On KRaft the Metadata API reports a random broker as controller; the
+    // real one is the quorum leader, flagged only if it is also a broker.
+    const controllerId = metadata
+      ? metadata.controllerId
+      : cluster.controller ?? undefined;
     const brokers: BrokerInfo[] = cluster.brokers
       .map((b) => ({
         nodeId: b.nodeId,
         host: b.host,
         port: b.port,
-        isController: b.nodeId === cluster.controller,
+        isController: b.nodeId === controllerId,
       }))
       .sort((a, b) => a.nodeId - b.nodeId);
 
@@ -148,7 +163,8 @@ export class ClusterManager {
       securityProtocol: connection.securityProtocol,
       brokers,
       clusterId: cluster.clusterId,
-      controllerId: cluster.controller,
+      controllerId,
+      mode: metadata?.mode,
       connectedSince: managed?.connectedSince?.toISOString(),
     };
   }

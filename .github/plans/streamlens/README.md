@@ -50,7 +50,7 @@ streamlens/
 | [6](phase-6-schema-registry.md) | Schema Registry | 4 | ✅ Done |
 | [7](phase-7-acl-metadata.md) | ACL Viewer & KRaft/ZooKeeper Metadata | 1 | ✅ ACL viewer done (v1.2.0); metadata moved to 9 |
 | [8](phase-8-polish-release.md) | Polish, UX & Release | 3,5,6,7 | ✅ Done — on Marketplace + Open VSX since v1.0.0 |
-| [9](phase-9-kraft-zookeeper-metadata.md) | KRaft/ZooKeeper Metadata Viewer (closes Phase 7 metadata scope) | 1,7 | ⏳ Planned (next) |
+| [9](phase-9-kraft-zookeeper-metadata.md) | KRaft/ZooKeeper Metadata Viewer (closes Phase 7 metadata scope) | 1,7 | ✅ Done (unreleased) |
 | [10](phase-10-agentic-integration.md) | Agentic Integration (MCP server, skills, verify CLI, Homebrew) | 1–8 (9 optional) | ⏳ Planned |
 
 ## Covered Features
@@ -62,7 +62,7 @@ streamlens/
 - ✅ Schema Registry — Avro/Protobuf/JSON browse/validate
 - ✅ ACL Viewer — permission list (filterable, read-only) + broker config viewer
 - ✅ Serialization — Avro, Protobuf, JSON, String, binary deserializer
-- ⏳ ZooKeeper/KRaft — metadata viewing (planned in [Phase 9](phase-9-kraft-zookeeper-metadata.md))
+- ✅ ZooKeeper/KRaft — metadata viewing ([Phase 9](phase-9-kraft-zookeeper-metadata.md))
 - ⏳ Agentic integration — MCP server, skills, `streamlens verify` CLI (planned in [Phase 10](phase-10-agentic-integration.md))
 
 ## General Principles

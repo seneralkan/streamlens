@@ -9,6 +9,36 @@ acceptance criterion "Controller/quorum information is shown for KRaft clusters"
 
 **Unlocks:** Phase 10's `describe_cluster_metadata` agent tool reuses this phase's service.
 
+**Status:** ✅ Implemented (unreleased). `src/kafka/metadataService.ts` + `ClusterMetadataView`, command
+`streamlens.openClusterMetadata`, compose profiles `kraft-quorum` and `zookeeper`.
+
+### Spike findings (2026-12-07)
+
+Run against the three compose stacks with an internal KafkaJS `Cluster`:
+
+- The header/tagged-field approach works. `ApiVersions` v3 (response header v0) and `DescribeQuorum`
+  v0–v2 (response header v1) decode correctly. KafkaJS's own `readTaggedFields` treats the tag size
+  as compact (N+1) and drifts by one byte when tags are present, so the module has its own reader.
+- **The controller badge bug is real.** On `kraft-quorum` the Metadata API returned `controllerId: 4`
+  (a broker) while the quorum leader was controller 3.
+- KRaft brokers do not advertise API keys 4–7 and do advertise `DescribeQuorum` (v2 on Kafka 3.9).
+  ZooKeeper brokers (cp-kafka 7.7.1) advertise 4–7, not 55, and close the connection if
+  `DescribeQuorum` is sent anyway. It is therefore only sent when advertised.
+- ZooKeeper mode has no finalized `metadata.version`; KRaft 3.9 reports `metadata.version` 21.
+- The internal cluster is created through the `Kafka` instance's private `createCluster` symbol, so
+  SSL/SASL config is reused without touching `kafkaClientFactory`.
+
+### Deviations from the task list
+
+- One module (`src/kafka/metadataService.ts`) instead of `src/kafka/protocol/*`: two requests did
+  not justify four files. It still imports nothing from `vscode`.
+- One short-lived raw connection per call instead of a pooled client owned by `ClusterManager`.
+- **Skipped:** `DescribeCluster` / fenced brokers (Kafka 4.0+ only) and the
+  `streamlens.metadata.refreshIntervalSeconds` auto-refresh setting (manual refresh only). Add them
+  when a user asks.
+- The command is `streamlens.openClusterMetadata` (matches `openAcls`). It accepts tree items;
+  plain cluster-id arguments are left to Phase 10.
+
 ## Why this needs its own phase
 
 KafkaJS 2.2.4 (our only Kafka client) has no admin API for any of this. `admin.describeCluster()`
@@ -136,18 +166,19 @@ Mode detection uses evidence and never guesses silently. `mode` is
 
 ## Acceptance Criteria
 
-- [ ] Mode is detected correctly on all three compose stacks, and the evidence is shown in the tooltip.
-- [ ] On `kraft-quorum`, the panel shows 3 voters and 2 observers with their roles, and the leader
+- [x] Mode is detected correctly on all three compose stacks, and the evidence is shown in the tooltip.
+- [x] On `kraft-quorum`, the panel shows 3 voters and 2 observers with their roles, and the leader
       matches `kafka-metadata-quorum --bootstrap-server … describe --status`.
-- [ ] Stopping one controller container shows it as lagging/stale within one refresh, and the panel
+- [x] Stopping one controller container shows it as lagging/stale within one refresh, and the panel
       still renders.
-- [ ] The tree and overview no longer label an arbitrary broker as controller on multi-node KRaft.
+- [x] The tree and overview no longer label an arbitrary broker as controller on multi-node KRaft.
 - [ ] Without DESCRIBE on CLUSTER, the panel shows a clear permission message instead of an error
-      (mirrors the ACL viewer behavior), and the rest of the overview still works.
-- [ ] On the ZooKeeper stack, the mode badge, controller and migration banner are shown, and no
+      (mirrors the ACL viewer behavior), and the rest of the overview still works. *(Handled for
+      error code 31, not yet verified against a cluster with a restricted principal.)*
+- [x] On the ZooKeeper stack, the mode badge, controller and migration banner are shown, and no
       KRaft-only request breaks the panel.
-- [ ] `metadataService.ts` and `src/kafka/protocol/*` import nothing from `vscode`.
-- [ ] en and tr strings complete; existing unit + e2e suites stay green.
+- [x] `metadataService.ts` imports nothing from `vscode`.
+- [x] en and tr strings complete; existing unit + e2e suites stay green.
 
 ## Risks / Notes
 

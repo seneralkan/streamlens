@@ -5,7 +5,11 @@ import type { TopicController } from "../topicController";
 import type { ConsumerGroupController } from "../consumerGroupController";
 import type { SchemaRegistryController } from "../schemaRegistryController";
 import type { ClusterConnection } from "../../shared/connection";
-import type { BrokerInfo, ConnectionStatus } from "../../shared/cluster";
+import type {
+  BrokerInfo,
+  ClusterMode,
+  ConnectionStatus,
+} from "../../shared/cluster";
 import type { TopicSummary } from "../../shared/topic";
 import type { ConsumerGroupSummary } from "../../shared/consumerGroup";
 import type { SubjectSummary } from "../../shared/schema";
@@ -19,7 +23,7 @@ type TreeNode =
   | ConsumerGroupTreeItem
   | SchemaRegistryTreeItem
   | SubjectTreeItem
-  | AclsTreeItem
+  | ClusterLinkTreeItem
   | HintTreeItem;
 
 const STATUS_ICON: Record<
@@ -40,7 +44,8 @@ const STATUS_ICON: Record<
 export class ClusterTreeItem extends vscode.TreeItem {
   constructor(
     public readonly connection: ClusterConnection,
-    public readonly status: ConnectionStatus
+    public readonly status: ConnectionStatus,
+    mode?: ClusterMode
   ) {
     super(connection.name, vscode.TreeItemCollapsibleState.Collapsed);
     const meta = STATUS_ICON[status];
@@ -58,7 +63,8 @@ export class ClusterTreeItem extends vscode.TreeItem {
     this.tooltip = new vscode.MarkdownString(
       `**${connection.name}**\n\n` +
         `${vscode.l10n.t("Protocol")}: ${connection.securityProtocol}\n\n` +
-        `${vscode.l10n.t("Status")}: ${statusLabel}`
+        `${vscode.l10n.t("Status")}: ${statusLabel}` +
+        (mode ? `\n\n${vscode.l10n.t("Mode")}: ${vscode.l10n.t(MODE_LABEL[mode])}` : "")
     );
   }
 }
@@ -103,19 +109,26 @@ export class BrokerTreeItem extends vscode.TreeItem {
   }
 }
 
-/** The cluster's ACL bindings. Selecting it opens the ACL viewer. */
-export class AclsTreeItem extends vscode.TreeItem {
-  constructor(public readonly clusterId: string) {
-    super(vscode.l10n.t("ACLs"), vscode.TreeItemCollapsibleState.None);
-    this.contextValue = "streamlens.acls";
-    this.iconPath = new vscode.ThemeIcon("shield");
-    this.command = {
-      command: "streamlens.openAcls",
-      title: vscode.l10n.t("Open ACLs"),
-      arguments: [this],
-    };
+/** A cluster-wide screen (ACLs, metadata). Selecting it runs `command`. */
+export class ClusterLinkTreeItem extends vscode.TreeItem {
+  constructor(
+    public readonly clusterId: string,
+    label: string,
+    icon: string,
+    command: string
+  ) {
+    super(label, vscode.TreeItemCollapsibleState.None);
+    this.contextValue = "streamlens.clusterLink";
+    this.iconPath = new vscode.ThemeIcon(icon);
+    this.command = { command, title: label, arguments: [this] };
   }
 }
+
+const MODE_LABEL: Record<ClusterMode, string> = {
+  kraft: "KRaft",
+  zookeeper: "ZooKeeper",
+  unknown: "Unknown",
+};
 
 /** A topic under a connected cluster. Selecting it opens the detail panel. */
 export class TopicTreeItem extends vscode.TreeItem {
@@ -257,7 +270,14 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
     if (!element) {
       return this.store
         .list()
-        .map((c) => new ClusterTreeItem(c, this.manager.getStatus(c.id)));
+        .map(
+          (c) =>
+            new ClusterTreeItem(
+              c,
+              this.manager.getStatus(c.id),
+              this.manager.getOverview(c.id)?.mode
+            )
+        );
     }
 
     if (element instanceof ClusterTreeItem) {
@@ -313,7 +333,18 @@ export class ClustersTreeProvider implements vscode.TreeDataProvider<TreeNode> {
         "server",
         overview?.brokers.length
       ),
-      new AclsTreeItem(element.connection.id),
+      new ClusterLinkTreeItem(
+        element.connection.id,
+        vscode.l10n.t("ACLs"),
+        "shield",
+        "streamlens.openAcls"
+      ),
+      new ClusterLinkTreeItem(
+        element.connection.id,
+        vscode.l10n.t("Metadata"),
+        "type-hierarchy",
+        "streamlens.openClusterMetadata"
+      ),
     ];
     // Schema Registry is only relevant when the cluster has one configured.
     if (element.connection.schemaRegistryUrl?.trim()) {

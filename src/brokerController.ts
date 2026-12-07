@@ -1,9 +1,10 @@
 import * as vscode from "vscode";
 import type { ClusterManager } from "./kafka/clusterManager";
-import type { BrokerDetail } from "../shared/cluster";
+import type { BrokerDetail, ClusterMetadata } from "../shared/cluster";
 import type { AclList } from "../shared/acl";
 import { getBrokerConfigs } from "./kafka/brokerService";
 import { describeClusterAcls } from "./kafka/aclService";
+import { describeClusterMetadata } from "./kafka/metadataService";
 
 /**
  * Read-only cluster administration views: per-broker configuration and the
@@ -52,6 +53,26 @@ export class BrokerController {
       };
     }
     return describeClusterAcls(admin, clusterId);
+  }
+
+  async metadata(clusterId: string): Promise<ClusterMetadata> {
+    const kafka = this.manager.getKafka(clusterId);
+    try {
+      if (!kafka) {
+        throw new Error(this.notConnected());
+      }
+      return await describeClusterMetadata(kafka, clusterId);
+    } catch (err) {
+      return {
+        clusterId,
+        mode: "unknown",
+        evidence: [],
+        features: [],
+        quorumStatus: "error",
+        error: toMessage(err),
+        fetchedAt: new Date().toISOString(),
+      };
+    }
   }
 }
 

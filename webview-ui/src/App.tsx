@@ -3,6 +3,7 @@ import { onHostMessage, vscode } from "./vscode";
 import type { WebviewRoute } from "../../shared/messaging";
 import type {
   BrokerDetail,
+  ClusterMetadata,
   ClusterOverview,
   ConnectionResult,
 } from "../../shared/cluster";
@@ -41,6 +42,7 @@ import ProducerView from "./components/ProducerView";
 import SchemaRegistryView from "./components/SchemaRegistryView";
 import BrokerDetailView from "./components/BrokerDetailView";
 import AclView from "./components/AclView";
+import ClusterMetadataView from "./components/ClusterMetadataView";
 import { I18nProvider, normalizeLocale, type Locale } from "./i18n";
 
 /** Hard cap on the viewer ring buffer regardless of user setting. */
@@ -53,6 +55,7 @@ export default function App() {
   const [overview, setOverview] = useState<ClusterOverview | undefined>();
   const [brokerDetail, setBrokerDetail] = useState<BrokerDetail | undefined>();
   const [acls, setAcls] = useState<AclList | undefined>();
+  const [metadata, setMetadata] = useState<ClusterMetadata | undefined>();
   const [testResult, setTestResult] = useState<ConnectionResult | undefined>();
   const [saveResult, setSaveResult] = useState<ConnectionResult | undefined>();
   const [topicDetail, setTopicDetail] = useState<TopicDetail | undefined>();
@@ -163,6 +166,9 @@ export default function App() {
           break;
         case "aclList":
           setAcls(message.payload);
+          break;
+        case "clusterMetadata":
+          setMetadata(message.payload);
           break;
         case "testResult":
           setTestResult(message.payload);
@@ -330,6 +336,9 @@ export default function App() {
           )}
           {route.view === "acls" && (
             <AclView clusterId={route.clusterId} acls={acls} />
+          )}
+          {route.view === "clusterMetadata" && (
+            <ClusterMetadataView clusterId={route.clusterId} metadata={metadata} />
           )}
           {route.view === "topicDetail" && (
             <TopicDetailView

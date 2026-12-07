@@ -10,6 +10,7 @@ import type { AclList } from "./acl";
 import type {
   BrokerDetail,
   ClusterFormData,
+  ClusterMetadata,
   ClusterOverview,
   ConnectionResult,
 } from "./cluster";
@@ -51,6 +52,7 @@ export type WebviewRoute =
   | { view: "clusterOverview"; clusterId: string }
   | { view: "brokerDetail"; clusterId: string; brokerId: number }
   | { view: "acls"; clusterId: string }
+  | { view: "clusterMetadata"; clusterId: string }
   | { view: "topicDetail"; clusterId: string; topic: string }
   | { view: "createTopic"; clusterId: string }
   | { view: "consumerGroupDetail"; clusterId: string; groupId: string }
@@ -73,6 +75,7 @@ export type WebviewToHostMessage =
       payload: { clusterId: string; brokerId: number };
     }
   | { command: "requestAcls"; payload: { clusterId: string } }
+  | { command: "requestMetadata"; payload: { clusterId: string } }
   | { command: "requestTopicDetail"; payload: { clusterId: string; topic: string } }
   | {
       command: "updateTopicConfig";
@@ -151,6 +154,7 @@ export type HostToWebviewMessage =
   | { command: "clusterOverview"; payload: ClusterOverview }
   | { command: "brokerDetail"; payload: BrokerDetail }
   | { command: "aclList"; payload: AclList }
+  | { command: "clusterMetadata"; payload: ClusterMetadata }
   | { command: "testResult"; payload: ConnectionResult }
   | { command: "saveResult"; payload: ConnectionResult }
   | { command: "topicDetail"; payload: TopicDetail }
