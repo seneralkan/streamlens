@@ -33,6 +33,7 @@ export async function registerAgentServer(
       manager,
       schemas,
       redactKeys: () => config().get<string[]>("redactKeys", []),
+      sandboxPrefixes: () => config().get<string[]>("sandboxPrefixes", []),
     },
     (line) => out.appendLine(`${new Date().toISOString()} ${line}`),
     version

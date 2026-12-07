@@ -366,5 +366,11 @@
   "metadata.minVersion": "Min",
   "metadata.maxVersion": "Max",
   "overview.metadata": "Metadata",
-  "overview.mode": "Mode"
+  "overview.mode": "Mode",
+  "clusterForm.sectionAgent": "Agent access",
+  "clusterForm.environment": "Environment",
+  "clusterForm.environmentNotSet": "Not set",
+  "clusterForm.agentAccess": "Agent access",
+  "clusterForm.agentAccessDefault": "Default",
+  "clusterForm.agentAccessHint": "Default is sandbox on local/dev, read otherwise; prod is always capped at read. Sandbox lets agents produce test records and create topics, only on agent.- or sandbox.-prefixed topics unless the environment is local."
 }

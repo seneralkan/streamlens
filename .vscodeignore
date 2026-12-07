@@ -30,3 +30,4 @@ resources/icon.svg
 *.vsix
 resources/demo/**
 docs/**
+dist/cli.js
