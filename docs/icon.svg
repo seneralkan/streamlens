@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1E1B4B"/>
+      <stop offset="1" stop-color="#0B1120"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="40" y1="32" x2="100" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A78BFA"/>
+      <stop offset="0.5" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="10" y1="0" x2="118" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#64748B" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="#64748B" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="hot" x1="36" y1="0" x2="92" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#818CF8"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="58" cy="50" r="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0.04"/>
+    </radialGradient>
+    <mask id="outside">
+      <rect width="128" height="128" fill="#fff"/>
+      <circle cx="62" cy="60" r="31" fill="#000"/>
+    </mask>
+    <clipPath id="inside"><circle cx="62" cy="60" r="25"/></clipPath>
+  </defs>
+
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <rect x="0.75" y="0.75" width="126.5" height="126.5" rx="27.25" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.5"/>
+
+  <!-- partitions streaming through -->
+  <g mask="url(#outside)" stroke="url(#trail)" stroke-width="5" stroke-linecap="round">
+    <path d="M12 46H116"/>
+    <path d="M12 60H116"/>
+    <path d="M12 74H116"/>
+  </g>
+
+  <!-- lens glass + magnified records -->
+  <circle cx="62" cy="60" r="27" fill="url(#glass)"/>
+  <g clip-path="url(#inside)">
+    <g stroke="#4F46E5" stroke-opacity="0.55" stroke-width="7" stroke-linecap="round">
+      <path d="M30 42H94"/>
+      <path d="M30 78H94"/>
+    </g>
+    <rect x="39.5" y="53.5" width="13" height="13" rx="3.5" fill="#6366F1"/>
+    <rect x="55.5" y="53.5" width="13" height="13" rx="3.5" fill="#818CF8"/>
+    <rect x="71.5" y="53.5" width="13" height="13" rx="3.5" fill="#22D3EE"/>
+  </g>
+
+  <!-- lens ring + handle -->
+  <path d="M83.5 81.5L104 102" stroke="url(#ring)" stroke-width="11" stroke-linecap="round"/>
+  <circle cx="62" cy="60" r="28.5" stroke="url(#ring)" stroke-width="7"/>
+  <path d="M44 48a21 21 0 0 1 13-10" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+</svg>
