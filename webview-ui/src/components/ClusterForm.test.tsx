@@ -24,6 +24,21 @@ describe("ClusterForm", () => {
     expect(posted?.payload.brokers).toBe("localhost:9092");
   });
 
+  it("posts saveCluster with the chosen environment", async () => {
+    renderWithI18n(<ClusterForm mode="add" />);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: /^environment$/i }),
+      "prod"
+    );
+    await userEvent.click(screen.getByRole("button", { name: /save/i }));
+    const posted = postedMessages.find(
+      (m): m is { command: string; payload: { environment?: string; agentAccess?: string } } =>
+        typeof m === "object" && m !== null && (m as { command?: string }).command === "saveCluster"
+    );
+    expect(posted?.payload.environment).toBe("prod");
+    expect(posted?.payload.agentAccess).toBeUndefined();
+  });
+
   it("shows a test result banner", () => {
     renderWithI18n(
       <ClusterForm

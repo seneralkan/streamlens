@@ -187,6 +187,10 @@ export class MessageConsumerSession {
       case "timestamp":
         // fetchTopicOffsetsByTimestamp omits partitions with no match → high.
         return timestampOffsets?.get(po.partition) ?? po.high;
+      case "tail":
+        return String(Math.max(Number(po.low), Number(po.high) - position.count));
+      case "offsets":
+        return position.offsets[po.partition] ?? po.high;
     }
   }
 

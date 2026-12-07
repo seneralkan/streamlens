@@ -30,6 +30,8 @@ function splitForm(form: ClusterFormData): {
     saslUsername: form.saslUsername?.trim() || undefined,
     sslRejectUnauthorized: form.sslRejectUnauthorized,
     schemaRegistryUrl: form.schemaRegistryUrl?.trim() || undefined,
+    environment: form.environment || undefined,
+    agentAccess: form.agentAccess || undefined,
   };
 
   const secrets: ClusterSecrets = {
@@ -71,6 +73,8 @@ export class ClusterController {
       saslUsername: connection.saslUsername,
       sslRejectUnauthorized: connection.sslRejectUnauthorized,
       schemaRegistryUrl: connection.schemaRegistryUrl,
+      environment: connection.environment,
+      agentAccess: connection.agentAccess,
     };
   }
 

@@ -418,9 +418,59 @@
           "default": 300,
           "minimum": 0,
           "markdownDescription": "Cluster ağacını ve açık panelleri otomatik yenileme aralığı (saniye). `0` otomatik yenilemeyi kapatır. Varsayılan: 300 (5 dakika)."
+        },
+        "streamlens.agent.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "StreamLens MCP sunucusunu AI agent'lara (Copilot, Claude, Cursor) aç. Agent yalnızca StreamLens'te bağlı olan cluster'lara erişir; ne yapabileceği cluster ayarlarındaki ortam ve agent erişimi alanlarına bağlıdır. Değişiklik pencere yeniden yüklenince geçerli olur."
+        },
+        "streamlens.agent.redactKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "password",
+            "secret",
+            "token",
+            "apiKey",
+            "authorization",
+            "ssn",
+            "cardNumber",
+            "iban"
+          ],
+          "markdownDescription": "Agent'a gönderilen örnek mesajlarda değeri `[redacted]` ile maskelenecek JSON alan adları (büyük/küçük harf duyarsız)."
+        },
+        "streamlens.agent.sandboxPrefixes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "agent.",
+            "sandbox."
+          ],
+          "markdownDescription": "`sandbox` erişimli agent'ların test mesajı üretebileceği ve topic oluşturabileceği topic ön ekleri. `local` ortamdaki cluster'larda tüm topic'lere izin verilir."
         }
       }
-    }
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "streamlens.mcp",
+        "label": "StreamLens"
+      }
+    ],
+    "chatSkills": [
+      {
+        "path": "./skills/kafka-lag-diagnosis/SKILL.md"
+      },
+      {
+        "path": "./skills/kafka-access-debug/SKILL.md"
+      },
+      {
+        "path": "./skills/kafka-verify-flow/SKILL.md"
+      }
+    ]
   },
   "scripts": {
     "build": "npm run build:webview && npm run build:extension",

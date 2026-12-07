@@ -6,6 +6,59 @@
 
 **Sub-phases:** 10.0 Foundation → 10.1 Read-only agent → 10.2 Verification loop → 10.3 Ecosystem distribution → 10.4 Rich surface & observability
 
+**Release flow:** all Phase 10 work collects on `release/phase-10`. Each sub-phase branches off it (`feat/phase-10.x-…`) and merges back through a PR, with CI running on PRs into `release/**`. `main` and the GitHub Pages site stay on the last release until Phase 10 ships. At release time `release/phase-10` merges into `main` through one PR, the version is bumped and the `v*` tag is pushed.
+
+**Status:** 🚧 10.1 (read-only agent) and 10.2 (verification loop) implemented on `release/phase-10`, unreleased.
+
+**10.2 summary:**
+
+| Item | Status | Where |
+|---|---|---|
+| Environment label + agent access per cluster | ✅ `environment` and `agentAccess` fields in the cluster form. The tree shows the environment. `agentTier()`: local/dev default to sandbox, unlabelled/stage to read, prod is capped at read | `shared/connection.ts`, `src/agent/policy.ts`, `ClusterForm.tsx` |
+| Per-call policy gate | ✅ every tool declares a tier; the cluster's effective tier is checked on each call; `off` clusters are hidden from `list_clusters` | `src/agent/tools.ts` |
+| Sandbox tools | ✅ `produce_test_message` (adds a correlation header), `create_sandbox_topic` (retention 1 h), `verify_flow`. Writes are limited to `streamlens.agent.sandboxPrefixes`, except on `local` | `src/agent/tools.ts` |
+| Verification primitive | ✅ snapshots end offsets, produces the fixture, matches the expected output as a JSON subset with `{{correlationId}}`, waits for the group to commit past the fixture, checks that DLQs did not grow. Returns steps and the records seen when a match fails | `src/agent/verify.ts` |
+| `streamlens verify` CLI | ✅ headless (`dist/cli.js`, bundled with an l10n stub for `vscode`). JSON spec. Exits 0 pass, 2 fail (report on stderr for Stop hooks), 1 error | `src/cli/main.ts` |
+| Skill | ✅ `kafka-verify-flow` | `skills/` |
+| Tests | ✅ `test/verify.e2e.test.ts`: an in-test service (in → out, DLQ) checks a pass, a mismatch with the records seen, DLQ growth, and CLI exit codes 0/2. `test/policy.test.ts` covers tiers, prefixes and subset matching | |
+
+**10.2 deviations:**
+- **No `summarize_topic` or `find_message`.** `sample_messages` and `verify_flow` cover the verification loop.
+- **The spec is JSON, not YAML.** That avoids adding a dependency. Add YAML when people ask for it.
+- **No headless MCP server and no `ConnectionStore` interface.** The CLI takes its cluster from the spec and its secrets from env. A headless MCP server needs a distribution channel first (10.3).
+- **No example workflow file.** The README has the Stop hook and CI snippets, and our own CI runs the CLI end to end in `verify.e2e.test.ts`.
+- **The CLI is not shipped in the VSIX** (`dist/cli.js` is excluded). It ships with npm and Homebrew in 10.3.
+- **The UI's destructive confirmations stay where they are.** The policy module moves them when an agent `write` tier exists (10.4).
+
+**10.1 summary:**
+
+| Item | Status | Where |
+|---|---|---|
+| MCP server registered with the editor | ✅ VS Code provider `streamlens.mcp` + Cursor `registerServer`, both feature-detected; engine stays `^1.85.0` | `src/agent/register.ts` |
+| stdio shim → extension host bridge | ✅ unix socket / named pipe, per-session token as the first line, secrets never leave the host | `src/agent/mcpShim.ts` → `dist/mcp.js`, `src/agent/mcpServer.ts` |
+| Read-tier tools | ✅ 12 tools, explicit `clusterId` on every call | `src/agent/tools.ts` |
+| Output limits + redaction | ✅ 10/100 records, 4k chars per field, 1 MiB per result, key-based masking (`streamlens.agent.redactKeys`), payloads marked untrusted | `src/agent/tools.ts` |
+| Audit log | ✅ one line per call in the *StreamLens Agent* output channel | `src/agent/register.ts` |
+| Skills | ✅ `kafka-lag-diagnosis`, `kafka-access-debug` via `chatSkills` | `skills/` |
+| `checkCompatibility` side effect | ✅ for agents: the tool never passes a level. The UI still sets the level before checking | `src/schemaRegistryController.ts` |
+| Tests | ✅ `test/agent.e2e.test.ts`: real shim process → socket → tools → Kafka. Manually checked that VS Code 1.149 lists and starts the server | |
+
+**Deviations from the plan (lazy cut):**
+- **No `core/` extraction and no npm workspace.** The MCP server runs inside the extension host, so it reuses the existing services as they are. Headless mode (10.2) can bundle them with a `vscode` stub, the same way the tests already run them.
+- **No `ConnectionStore` interface, no `environment` / `agentAccess` fields, no `policy/` module.**
+  - With only read tools there is nothing for a tier to gate.
+  - The human gate is "the cluster is connected in StreamLens": the agent never connects a cluster itself.
+  - Add all three with the first write tool (10.2 sandbox).
+- **The audit log is an OutputChannel only.** JSONL and an `agentActivity` view come when someone needs to search the history.
+- **The MCP protocol is hand-rolled** (`initialize`, `ping`, `tools/list`, `tools/call`, protocol revisions 2024-11-05 → 2025-11-25). Clients that speak 2026-07-28 `server/discover` get `-32601` and fall back to `initialize`. Switch to `@modelcontextprotocol/sdk` for resources, MCP Apps or the stateless revision.
+- **Two skills instead of 3–4.** Schema-to-code works without a skill (`get_schema`). Safe offset reset needs write access.
+- **No ID-accepting commands or deep links yet.**
+- **No Dependabot or Actions upgrades.** Vulnerabilities were already at 0 after PR #34.
+
+**Open before release:**
+- A tool evaluation with realistic agent tasks (accuracy, call count, tokens).
+- An install test in Cursor. The Grok Build forum reports 0 tools for servers registered from a packaged VSIX.
+
 ## Summary
 
 In the agent era, StreamLens's role is no longer to be the developer's "eyes" inside the IDE. Its new role is a safe, environment-aware **tool layer** that lets coding agents verify the Kafka code they write against a real cluster on their own. The right path is to extract the existing `src/kafka` and controller layer into a single core and expose it as an **MCP server**. The extension registers that server automatically: in VS Code with `registerMcpServerDefinitionProvider`, in Cursor/Grok Build with `vscode.cursor.mcp.registerServer`. Next to it ship workflow skills in SKILL.md format and a `streamlens verify` CLI that Stop hooks and CI can call. This approach is forced by portability: Cursor does not support VS Code's language model tools API, and MCP is the common denominator across all forks ([Cursor forum](https://forum.cursor.com/t/support-for-language-model-tools/152071)). The codebase is largely ready, because the controllers take plain IDs and DTOs and return JSON. What is really missing is a **policy layer**: today there is no prod/dev label, no read-only mode and no central confirmation mechanism, and Autopilot has been the default since VS Code 1.124 ([Visual Studio Magazine](https://visualstudiomagazine.com/articles/2026/06/11/vsm-vs-code-1-124.aspx)). On the competitive side there is a clear gap. No VS Code Kafka extension registers an MCP server. Confluent's extension offers only 7 listing/scaffolding tools ([confluentinc/vscode package.json](https://github.com/confluentinc/vscode/blob/main/package.json)). Every vendor MCP is tied to its own platform account. No product targets "let the agent verify the producer/consumer it wrote, end to end, on a local or dev cluster". The recommended path has four phases: first the safety foundation, then a read-only MCP and skills, then the verification primitive and CLI, and finally multi-ecosystem distribution (npm, MCP Registry and Homebrew for the CLI, all from a single tag) plus rich UI.
