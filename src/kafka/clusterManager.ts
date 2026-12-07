@@ -98,7 +98,7 @@ export class ClusterManager {
         // ignore disconnect failures during error cleanup
       }
       this.setStatus(connection.id, "error", message);
-      throw new Error(message);
+      throw new Error(message, { cause: err });
     }
   }
 

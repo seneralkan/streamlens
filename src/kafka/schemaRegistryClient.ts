@@ -92,7 +92,9 @@ export class SchemaRegistryClient {
       return (await res.json()) as T;
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
-        throw new Error(l10n.t("Schema Registry request timed out: {0}", path));
+        throw new Error(l10n.t("Schema Registry request timed out: {0}", path), {
+          cause: err,
+        });
       }
       throw err;
     } finally {
