@@ -50,8 +50,68 @@ export interface ClusterOverview {
   controllerId?: number | null;
   /** ISO timestamp of when the connection was established. */
   connectedSince?: string;
+  /** KRaft / ZooKeeper, when it could be detected. */
+  mode?: ClusterMode;
   /** Present when status is "error". */
   error?: string;
+}
+
+/** How the cluster stores its metadata. */
+export type ClusterMode = "kraft" | "zookeeper" | "unknown";
+
+/**
+ * Why a mode was chosen: DescribeQuorum answered, a finalized
+ * `metadata.version` feature exists (both KRaft), or the broker advertises
+ * ZooKeeper-only inter-broker APIs.
+ */
+export type ModeEvidence = "describeQuorum" | "metadataVersion" | "zkApis";
+
+/** broker = observer, controller = dedicated voter, combined = voter that is also a broker. */
+export type NodeRole = "broker" | "controller" | "combined";
+
+/** One voter or observer of the KRaft metadata quorum. */
+export interface QuorumNode {
+  nodeId: number;
+  voter: boolean;
+  role: NodeRole;
+  logEndOffset: number;
+  /** High watermark − log end offset. */
+  lag: number;
+  /** Broker clock, ms since epoch. Absent before Kafka 3.3 (DescribeQuorum v1). */
+  lastFetchTimestamp?: number;
+  lastCaughtUpTimestamp?: number;
+  /** Controller "host:port" endpoints. Kafka 3.9+ (DescribeQuorum v2) only. */
+  endpoints?: string[];
+}
+
+export interface QuorumInfo {
+  leaderId: number;
+  leaderEpoch: number;
+  highWatermark: number;
+  nodes: QuorumNode[];
+}
+
+/** A finalized feature version (e.g. metadata.version) from ApiVersions v3+. */
+export interface FinalizedFeature {
+  name: string;
+  minVersion: number;
+  maxVersion: number;
+}
+
+/** Control-plane view of a cluster, shown in the metadata panel. */
+export interface ClusterMetadata {
+  clusterId: string;
+  mode: ClusterMode;
+  evidence: ModeEvidence[];
+  /** Active controller: the quorum leader on KRaft, the Metadata controller on ZooKeeper. */
+  controllerId?: number;
+  quorum?: QuorumInfo;
+  features: FinalizedFeature[];
+  /** "unsupported" on ZooKeeper clusters; "unauthorized" without DESCRIBE on CLUSTER. */
+  quorumStatus: "ok" | "unauthorized" | "unsupported" | "error";
+  error?: string;
+  /** ISO timestamp. */
+  fetchedAt: string;
 }
 
 /**

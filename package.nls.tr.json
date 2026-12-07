@@ -22,5 +22,6 @@
   "cmd.editSchema.title": "Şemayı Düzenle",
   "cmd.deleteSchema.title": "Şemayı Sil",
   "cmd.openBrokerDetail.title": "Broker Detayı",
+  "cmd.openClusterMetadata.title": "Cluster Metadata Bilgisini Aç",
   "cmd.openAcls.title": "ACL'leri Aç"
 }

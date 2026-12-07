@@ -15,7 +15,7 @@ import {
   SchemaRegistryTreeItem,
   SubjectTreeItem,
   BrokerTreeItem,
-  AclsTreeItem,
+  ClusterLinkTreeItem,
 } from "./views/clustersTreeProvider";
 import { PanelManager } from "./panels/streamLensPanel";
 import { registerCompressionCodecs } from "./kafka/compressionCodecs";
@@ -86,7 +86,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const resolveConnectedClusterId = async (
     arg: unknown
   ): Promise<string | undefined> => {
-    if (arg instanceof CategoryTreeItem || arg instanceof AclsTreeItem) {
+    if (arg instanceof CategoryTreeItem || arg instanceof ClusterLinkTreeItem) {
       return arg.clusterId;
     }
     if (arg instanceof ClusterTreeItem) {
@@ -214,6 +214,15 @@ export function activate(context: vscode.ExtensionContext): void {
         const clusterId = await resolveConnectedClusterId(arg);
         if (clusterId) {
           panelManager.open({ view: "acls", clusterId });
+        }
+      }
+    ),
+    vscode.commands.registerCommand(
+      "streamlens.openClusterMetadata",
+      async (arg: unknown) => {
+        const clusterId = await resolveConnectedClusterId(arg);
+        if (clusterId) {
+          panelManager.open({ view: "clusterMetadata", clusterId });
         }
       }
     ),

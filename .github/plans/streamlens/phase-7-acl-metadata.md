@@ -21,7 +21,7 @@
 
 ## Acceptance Criteria
 - [x] ACLs are listed correctly and can be filtered.
-- [ ] Controller/quorum information is shown for KRaft clusters. *(Moved to [Phase 9](phase-9-kraft-zookeeper-metadata.md).)*
+- [x] Controller/quorum information is shown for KRaft clusters. *(Done in [Phase 9](phase-9-kraft-zookeeper-metadata.md).)*
 - [x] A clear warning is shown for clusters without ACL permissions (no crash).
 
 ## Risks / Notes

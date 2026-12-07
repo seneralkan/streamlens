@@ -40,6 +40,8 @@ function panelKeyFor(route: WebviewRoute): string {
       return `schema:${route.clusterId}`;
     case "acls":
       return `acls:${route.clusterId}`;
+    case "clusterMetadata":
+      return `metadata:${route.clusterId}`;
     case "brokerDetail":
       return `broker:${route.clusterId}:${route.brokerId}`;
     case "createTopic":
@@ -91,6 +93,8 @@ function panelTitleFor(
       return vscode.l10n.t("Schemas · {0}", clusterName(route.clusterId));
     case "acls":
       return vscode.l10n.t("ACLs · {0}", clusterName(route.clusterId));
+    case "clusterMetadata":
+      return vscode.l10n.t("Metadata · {0}", clusterName(route.clusterId));
     case "brokerDetail":
       return vscode.l10n.t(
         "Broker {0} · {1}",
@@ -119,6 +123,7 @@ function panelIconFor(
     schemaRegistry: "schema",
     brokerDetail: "broker",
     acls: "acl",
+    clusterMetadata: "broker",
   };
   const file = `${names[route.view]}.svg`;
   return {
@@ -358,6 +363,8 @@ export class StreamLensPanel {
       await this.postBrokerDetail(route.clusterId, route.brokerId);
     } else if (route.view === "acls") {
       await this.postAcls(route.clusterId);
+    } else if (route.view === "clusterMetadata") {
+      await this.postMetadata(route.clusterId);
     } else if (route.view === "schemaRegistry") {
       await this.postSubjects(route.clusterId);
       await this.postClusterTopics(route.clusterId);
@@ -378,6 +385,11 @@ export class StreamLensPanel {
   private async postAcls(clusterId: string): Promise<void> {
     const acls = await this.brokers.acls(clusterId);
     this.post({ command: "aclList", payload: acls });
+  }
+
+  private async postMetadata(clusterId: string): Promise<void> {
+    const metadata = await this.brokers.metadata(clusterId);
+    this.post({ command: "clusterMetadata", payload: metadata });
   }
 
   private async postSubjects(clusterId: string): Promise<void> {
@@ -588,6 +600,10 @@ export class StreamLensPanel {
       }
       case "requestAcls": {
         await this.postAcls(message.payload.clusterId);
+        return;
+      }
+      case "requestMetadata": {
+        await this.postMetadata(message.payload.clusterId);
         return;
       }
       case "openView": {

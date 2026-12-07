@@ -56,7 +56,9 @@ StreamLens runs entirely inside VS Code — no Docker image or separate IDE need
    record detail pane, and inspect/validate schemas.
 5. **Inspect security & brokers** — open **ACLs** from a connected cluster to
    filter bindings by principal, resource, operation and permission; click a
-   broker to see its configuration and where each value comes from.
+   broker to see its configuration and where each value comes from. Open
+   **Metadata** to see whether the cluster runs KRaft or ZooKeeper, the KRaft
+   quorum (leader, voters, observers, lag) and finalized feature versions.
 6. **Monitor & fix** — track consumer group lag per partition (owner, committed,
    end, lag and an inline lag bar), then reset offsets (earliest/latest/timestamp/
    specific) with a preview and post-reset verification.
@@ -75,7 +77,7 @@ and schemas surface without manual reloads.
 - **ACL Viewer** — Filterable, read-only list of ACL bindings
 - **Broker Config** — Per-broker configuration (static, dynamic, default)
 - **Serialization** — Avro, Protobuf, JSON, String, binary deserializer
-- **ZooKeeper/KRaft** — Metadata viewing
+- **KRaft/ZooKeeper Metadata** — Mode detection, KRaft quorum (leader, voters, observers, lag), node roles and finalized features
 
 See [.github/plans/streamlens/](.github/plans/streamlens/README.md) for the phased roadmap.
 
