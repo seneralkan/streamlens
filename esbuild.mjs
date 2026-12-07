@@ -4,9 +4,9 @@ const watch = process.argv.includes("--watch");
 
 /** @type {import('esbuild').BuildOptions} */
 const options = {
-  entryPoints: ["src/extension.ts"],
+  entryPoints: { extension: "src/extension.ts", mcp: "src/agent/mcpShim.ts" },
   bundle: true,
-  outfile: "dist/extension.js",
+  outdir: "dist",
   platform: "node",
   format: "cjs",
   target: "node18",

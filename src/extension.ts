@@ -19,6 +19,7 @@ import {
 } from "./views/clustersTreeProvider";
 import { PanelManager } from "./panels/streamLensPanel";
 import { registerCompressionCodecs } from "./kafka/compressionCodecs";
+import { registerAgentServer } from "./agent/register";
 import type { ClusterConnection } from "../shared/connection";
 
 let manager: ClusterManager | undefined;
@@ -52,6 +53,10 @@ export function activate(context: vscode.ExtensionContext): void {
     brokers,
   });
   const panelManager = panels;
+
+  registerAgentServer(context, store, manager, schemas).catch((err) =>
+    console.error("[StreamLens] agent MCP server failed to start", err)
+  );
 
 
   /** Resolves a cluster from a tree item arg or an interactive picker. */

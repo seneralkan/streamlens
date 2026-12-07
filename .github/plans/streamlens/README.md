@@ -51,7 +51,7 @@ streamlens/
 | [7](phase-7-acl-metadata.md) | ACL Viewer & KRaft/ZooKeeper Metadata | 1 | ✅ ACL viewer done (v1.2.0); metadata moved to 9 |
 | [8](phase-8-polish-release.md) | Polish, UX & Release | 3,5,6,7 | ✅ Done — on Marketplace + Open VSX since v1.0.0 |
 | [9](phase-9-kraft-zookeeper-metadata.md) | KRaft/ZooKeeper Metadata Viewer (closes Phase 7 metadata scope) | 1,7 | ✅ Done (unreleased) |
-| [10](phase-10-agentic-integration.md) | Agentic Integration (MCP server, skills, verify CLI, Homebrew) | 1–8 (9 optional) | ⏳ Planned |
+| [10](phase-10-agentic-integration.md) | Agentic Integration (MCP server, skills, verify CLI, Homebrew) | 1–8 (9 optional) | 🚧 10.1 read-only MCP done (unreleased); 10.0 trimmed, 10.2–10.4 open |
 
 ## Covered Features
 - ✅ Cluster Management — multi-cluster, broker list, cluster health
