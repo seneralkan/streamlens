@@ -8,7 +8,29 @@
 
 **Release flow:** all Phase 10 work collects on `release/phase-10`. Each sub-phase branches off it (`feat/phase-10.x-…`) and merges back through a PR, with CI running on PRs into `release/**`. `main` and the GitHub Pages site stay on the last release until Phase 10 ships. At release time `release/phase-10` merges into `main` through one PR, the version is bumped and the `v*` tag is pushed.
 
-**Status:** 🚧 10.1 (read-only agent) implemented, unreleased. 10.0 was cut to what a read-only agent needs.
+**Status:** 🚧 10.1 (read-only agent) and 10.2 (verification loop) implemented on `release/phase-10`, unreleased.
+
+**10.2 summary:**
+
+| Item | Status | Where |
+|---|---|---|
+| Environment label + agent access per cluster | ✅ `environment` and `agentAccess` fields in the cluster form. The tree shows the environment. `agentTier()`: local/dev default to sandbox, unlabelled/stage to read, prod is capped at read | `shared/connection.ts`, `src/agent/policy.ts`, `ClusterForm.tsx` |
+| Per-call policy gate | ✅ every tool declares a tier; the cluster's effective tier is checked on each call; `off` clusters are hidden from `list_clusters` | `src/agent/tools.ts` |
+| Sandbox tools | ✅ `produce_test_message` (adds a correlation header), `create_sandbox_topic` (retention 1 h), `verify_flow`. Writes are limited to `streamlens.agent.sandboxPrefixes`, except on `local` | `src/agent/tools.ts` |
+| Verification primitive | ✅ snapshots end offsets, produces the fixture, matches the expected output as a JSON subset with `{{correlationId}}`, waits for the group to commit past the fixture, checks that DLQs did not grow. Returns steps and the records seen when a match fails | `src/agent/verify.ts` |
+| `streamlens verify` CLI | ✅ headless (`dist/cli.js`, bundled with an l10n stub for `vscode`). JSON spec. Exits 0 pass, 2 fail (report on stderr for Stop hooks), 1 error | `src/cli/main.ts` |
+| Skill | ✅ `kafka-verify-flow` | `skills/` |
+| Tests | ✅ `test/verify.e2e.test.ts`: an in-test service (in → out, DLQ) checks a pass, a mismatch with the records seen, DLQ growth, and CLI exit codes 0/2. `test/policy.test.ts` covers tiers, prefixes and subset matching | |
+
+**10.2 deviations:**
+- **No `summarize_topic` or `find_message`.** `sample_messages` and `verify_flow` cover the verification loop.
+- **The spec is JSON, not YAML.** That avoids adding a dependency. Add YAML when people ask for it.
+- **No headless MCP server and no `ConnectionStore` interface.** The CLI takes its cluster from the spec and its secrets from env. A headless MCP server needs a distribution channel first (10.3).
+- **No example workflow file.** The README has the Stop hook and CI snippets, and our own CI runs the CLI end to end in `verify.e2e.test.ts`.
+- **The CLI is not shipped in the VSIX** (`dist/cli.js` is excluded). It ships with npm and Homebrew in 10.3.
+- **The UI's destructive confirmations stay where they are.** The policy module moves them when an agent `write` tier exists (10.4).
+
+**10.1 summary:**
 
 | Item | Status | Where |
 |---|---|---|

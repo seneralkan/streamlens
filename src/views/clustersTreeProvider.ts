@@ -51,7 +51,10 @@ export class ClusterTreeItem extends vscode.TreeItem {
     const meta = STATUS_ICON[status];
     this.id = connection.id;
     const statusLabel = vscode.l10n.t(meta.label);
-    this.description = `${connection.brokers.join(", ")} · ${statusLabel}`;
+    const brokers = connection.brokers.join(", ");
+    this.description = connection.environment
+      ? `${connection.environment} · ${brokers} · ${statusLabel}`
+      : `${brokers} · ${statusLabel}`;
     this.contextValue =
       status === "connected"
         ? "streamlens.cluster.connected"

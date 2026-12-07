@@ -4,6 +4,8 @@ import type {
   ConnectionResult,
 } from "../../../shared/cluster";
 import type {
+  AgentAccess,
+  ClusterEnvironment,
   SaslMechanism,
   SecurityProtocol,
 } from "../../../shared/connection";
@@ -39,6 +41,10 @@ const MECHANISMS: SaslMechanism[] = [
   "scram-sha-256",
   "scram-sha-512",
 ];
+
+const ENVIRONMENTS: ClusterEnvironment[] = ["local", "dev", "stage", "prod"];
+
+const AGENT_ACCESS: AgentAccess[] = ["off", "read", "sandbox"];
 
 export default function ClusterForm({
   mode,
@@ -219,6 +225,52 @@ export default function ClusterForm({
               onChange={(e) => update("schemaRegistryUrl", e.target.value)}
               className="sl-mono"
             />
+          </Field>
+        </FormGroup>
+
+        <FormGroup title={t("clusterForm.sectionAgent")}>
+          <Field label={t("clusterForm.environment")}>
+            <Select
+              value={form.environment ?? ""}
+              onChange={(e) =>
+                update(
+                  "environment",
+                  (e.target.value || undefined) as
+                    | ClusterEnvironment
+                    | undefined
+                )
+              }
+              className="max-w-[240px]"
+            >
+              <option value="">{t("clusterForm.environmentNotSet")}</option>
+              {ENVIRONMENTS.map((env) => (
+                <option key={env} value={env}>
+                  {env}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label={t("clusterForm.agentAccess")}
+            hint={t("clusterForm.agentAccessHint")}
+          >
+            <Select
+              value={form.agentAccess ?? ""}
+              onChange={(e) =>
+                update(
+                  "agentAccess",
+                  (e.target.value || undefined) as AgentAccess | undefined
+                )
+              }
+              className="max-w-[240px]"
+            >
+              <option value="">{t("clusterForm.agentAccessDefault")}</option>
+              {AGENT_ACCESS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </Select>
           </Field>
         </FormGroup>
 

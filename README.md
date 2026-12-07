@@ -78,28 +78,94 @@ and schemas surface without manual reloads.
 - **Broker Config** — Per-broker configuration (static, dynamic, default)
 - **Serialization** — Avro, Protobuf, JSON, String, binary deserializer
 - **KRaft/ZooKeeper Metadata** — Mode detection, KRaft quorum (leader, voters, observers, lag), node roles and finalized features
-- **Agent tools (MCP)** — Read-only Kafka tools for coding agents (Copilot, Claude, Cursor) over the clusters you connected in StreamLens
+- **Agent tools (MCP)** — Kafka tools for coding agents (Copilot, Claude, Cursor) with per-cluster access tiers, plus `verify_flow` and a `streamlens verify` CLI to check Kafka code end to end
 
 ## Agent tools (MCP)
 
 StreamLens registers an MCP server named **StreamLens** with the editor (VS Code 1.101+, Cursor). Agents can then inspect the clusters you have **connected** in StreamLens. Credentials stay in the extension: the server process only relays calls to it over a private, token-protected local socket.
 
-| Tool | What it returns |
-|---|---|
-| `list_clusters` | Saved clusters and their connection status |
-| `list_topics`, `describe_topic` | Topics; partitions with leader, ISR and offsets; configs |
-| `sample_messages` | Up to 100 decoded messages. Sensitive JSON keys are redacted and long fields are truncated |
-| `list_consumer_groups`, `describe_consumer_group` | Group state, members, per-partition lag |
-| `list_schema_subjects`, `get_schema`, `check_schema_compatibility` | Schema Registry reads. The compatibility check changes nothing |
-| `list_acls`, `describe_broker`, `describe_cluster_metadata` | ACL bindings, broker configs, KRaft/ZooKeeper control plane |
+### Access per cluster
 
-All tools are read-only. A cluster the agent can't see stays out of its reach until you connect it.
+Each cluster has two settings in its form: **Environment** (`local`, `dev`, `stage`, `prod`) and **Agent access** (`off`, `read`, `sandbox`).
+
+| Environment | Default agent access | Highest allowed |
+|---|---|---|
+| not set, `stage` | read | sandbox |
+| `local`, `dev` | sandbox | sandbox |
+| `prod` | read | **read** |
+
+What the sandbox tier allows depends on the environment:
+- On `local` clusters, the agent can produce and create topics anywhere.
+- Everywhere else, it can only use topics that start with `agent.` or `sandbox.`. Change the prefixes with `streamlens.agent.sandboxPrefixes`.
+
+No tier can delete, reset offsets or register schemas.
+
+### Tools
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `list_clusters` | read | Saved clusters with their environment, agent access and connection status |
+| `list_topics`, `describe_topic` | read | Topics; partitions with leader, ISR and offsets; configs |
+| `sample_messages` | read | Up to 100 decoded messages. Sensitive JSON keys are redacted and long fields are truncated |
+| `list_consumer_groups`, `describe_consumer_group` | read | Group state, members, per-partition lag |
+| `list_schema_subjects`, `get_schema`, `check_schema_compatibility` | read | Schema Registry reads. The compatibility check changes nothing |
+| `list_acls`, `describe_broker`, `describe_cluster_metadata` | read | ACL bindings, broker configs, KRaft/ZooKeeper control plane |
+| `produce_test_message` | sandbox | One record, tagged with a `streamlens-correlation-id` header |
+| `create_sandbox_topic` | sandbox | A test topic that keeps records for 1 hour |
+| `verify_flow` | sandbox | Produces a fixture, then checks downstream topics, DLQs and the consumer group commit. Returns pass/fail per step |
+
+### Verifying Kafka code
+
+`verify_flow` runs four steps:
+1. Records the end offset of each topic it will check.
+2. Produces the fixture.
+3. Waits for the expected records and for the consumer group to commit past the fixture.
+4. Checks that no DLQ grew.
+
+`{{correlationId}}` in the fixture and in the expected output links the two:
+
+```json
+{
+  "cluster": { "brokers": ["localhost:9092"] },
+  "input": { "topic": "orders", "value": { "id": "{{correlationId}}", "total": 21 } },
+  "expect": [{ "topic": "orders-enriched", "match": { "id": "{{correlationId}}", "total": 42 } }],
+  "expectEmpty": ["orders-dlq"],
+  "group": "orders-worker",
+  "timeoutMs": 10000
+}
+```
+
+The same spec runs headless with the CLI (`node dist/cli.js` from a build; npm and Homebrew packages come in Phase 10.3):
+
+```bash
+streamlens verify --spec .streamlens/verify.json   # 0 pass · 2 fail · 1 error
+```
+
+The spec file adds a `cluster` block to the `verify_flow` arguments. SASL and Schema Registry secrets come from the `STREAMLENS_SASL_PASSWORD` and `STREAMLENS_SCHEMA_REGISTRY_AUTH` environment variables.
+
+Exit code 2 is what a Claude Code Stop hook needs to send the agent back to work. The failure report goes to stderr, so the agent sees it:
+
+```json
+{ "hooks": { "Stop": [{ "hooks": [{ "type": "command", "command": "streamlens verify --spec .streamlens/verify.json" }] }] } }
+```
+
+In CI, start Kafka and the service, then run the same command:
+
+```yaml
+- run: docker compose up -d --wait
+- run: npm start &
+- run: streamlens verify --spec .streamlens/verify.json
+```
+
+### Settings, skills, audit
 
 **Settings**
 - `streamlens.agent.enabled` turns the server off.
 - `streamlens.agent.redactKeys` lists the JSON keys to mask.
+- `streamlens.agent.sandboxPrefixes` sets the topic prefixes the sandbox tier may write to.
 
 **Skills** (VS Code 1.109+)
+- `kafka-verify-flow`
 - `kafka-lag-diagnosis`
 - `kafka-access-debug`
 

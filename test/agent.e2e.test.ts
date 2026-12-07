@@ -69,6 +69,7 @@ describe("agent MCP bridge (e2e)", () => {
         getSecrets: async () => undefined,
       } as never),
       redactKeys: () => ["password", "apiKey"],
+      sandboxPrefixes: () => ["agent."],
     };
     bridge = await startAgentBridge(deps, (l) => audit.push(l), "test");
 
@@ -97,7 +98,9 @@ describe("agent MCP bridge (e2e)", () => {
     const list = await call("tools/list");
     const names = list.result.tools.map((t: { name: string }) => t.name);
     expect(names).toContain("sample_messages");
-    expect(names.some((n: string) => /produce|delete|reset|create|register/.test(n))).toBe(false);
+    expect(names.some((n: string) => /delete|reset|register/.test(n))).toBe(false);
+    const writable = list.result.tools.filter((t: { annotations: { readOnlyHint: boolean } }) => !t.annotations.readOnlyHint);
+    expect(writable.map((t: { name: string }) => t.name).sort()).toEqual(["create_sandbox_topic", "produce_test_message", "verify_flow"]);
   });
 
   it("describes the topic", async () => {
@@ -118,6 +121,12 @@ describe("agent MCP bridge (e2e)", () => {
     expect(values).toContain("plain text");
     expect(res.text).not.toContain("hunter2");
     expect(Date.now() - started).toBeLessThan(10000);
+  });
+
+  it("keeps an unlabelled cluster read-only", async () => {
+    const res = await tool("produce_test_message", { clusterId: "c1", topic: "agent.x", value: "v" });
+    expect(res.isError).toBe(true);
+    expect(res.text).toContain("is read; this tool needs sandbox");
   });
 
   it("refuses unknown and disconnected clusters with a tool error", async () => {

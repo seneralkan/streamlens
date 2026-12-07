@@ -143,7 +143,7 @@
         Browse clusters, topics and consumer groups, produce and consume messages, and inspect
         schemas, ACLs and KRaft metadata from the editor you already have open. Pure JavaScript,
         no Docker image or JVM, and credentials stay in VS Code SecretStorage. Coding agents can use
-        the same clusters through a read-only MCP server.
+        the same clusters through an MCP server, and verify the Kafka code they write.
       </p>
       <div class="actions">
         <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=streamlens.streamlens">Install from Marketplace</a>
@@ -210,13 +210,13 @@
       <div class="wrap">
         <p class="rec">p0 · offset 0003</p>
         <h2>Let your coding agent check Kafka</h2>
-        <p class="section-lead">StreamLens registers an MCP server with your editor. Copilot, Claude and Cursor agents can then read the clusters you connected, and report what they found with the offsets and lag numbers as evidence.</p>
+        <p class="section-lead">StreamLens registers an MCP server with your editor. Copilot, Claude and Cursor agents can read the clusters you connected and, on local and dev clusters, run an end-to-end check of the Kafka code they just changed. Answers come with offsets, lag numbers and pass/fail steps as evidence.</p>
 
         <div class="demo">
           <ol class="steps">
-            <li><div><strong>Connect a cluster in StreamLens.</strong> Agents only see clusters that are connected right now. Credentials never leave the extension.</div></li>
+            <li><div><strong>Connect a cluster and label it.</strong> Set its environment in the cluster form. <code>local</code> and <code>dev</code> get the sandbox tier, which can produce test records. <code>prod</code> is always read-only. Agents only see clusters that are connected right now.</div></li>
             <li><div><strong>Start the StreamLens MCP server.</strong> In VS Code 1.101 or later, run <code>MCP: List Servers</code>, pick StreamLens and start it, or let agent mode start it. Cursor registers it automatically.</div></li>
-            <li><div><strong>Ask in agent mode.</strong> The agent picks the tools itself. The <code>kafka-lag-diagnosis</code> and <code>kafka-access-debug</code> skills give it a checklist for the two most common questions.</div></li>
+            <li><div><strong>Ask in agent mode.</strong> The agent picks the tools itself. The <code>kafka-verify-flow</code>, <code>kafka-lag-diagnosis</code> and <code>kafka-access-debug</code> skills give it a checklist for each job.</div></li>
             <li><div><strong>Review what it did.</strong> Every tool call is logged in the <em>StreamLens Agent</em> output channel, and you can open the same topic or group in StreamLens to check its answer.</div></li>
           </ol>
           <pre class="session" aria-label="Example agent session"><b>You:</b> why is orders-worker lagging on local?
@@ -239,11 +239,29 @@ next record on p2 (offset 88,412) has a null
           <div><dt>Consumer groups</dt><dd><code>list_consumer_groups</code>, <code>describe_consumer_group</code></dd></div>
           <div><dt>Schema Registry</dt><dd><code>list_schema_subjects</code>, <code>get_schema</code>, <code>check_schema_compatibility</code> (changes nothing)</dd></div>
           <div><dt>Access and control plane</dt><dd><code>list_acls</code>, <code>describe_broker</code>, <code>describe_cluster_metadata</code></dd></div>
+          <div><dt>Sandbox tier</dt><dd><code>produce_test_message</code>, <code>create_sandbox_topic</code>, <code>verify_flow</code></dd></div>
         </dl>
+
+        <h3 class="subhead">Verify, don't claim</h3>
+        <div class="demo">
+          <div>
+            <p><code>verify_flow</code> records the topic end offsets, produces a fixture, then waits for the expected output, checks that the consumer group committed past the fixture and that no DLQ grew. <code>{{correlationId}}</code> ties the input to its output.</p>
+            <p style="margin-top: 12px">The same spec runs headless as <code>streamlens verify</code>. It exits with 2 on failure, so a Claude Code Stop hook sends the agent back to fix its code, and CI can run the same check on every push.</p>
+          </div>
+          <pre class="session" aria-label="Example verify output"><b>$</b> streamlens verify --spec .streamlens/verify.json
+streamlens verify: <b>FAIL</b> (8.2 s)
+  <i>✓</i> produce orders: partition 0, offset 412
+  ✗ expect orders-enriched: no matching record;
+      1 other record(s) arrived
+      seen: [{"value":{"id":"9f3c…","total":21}}]
+  <i>✓</i> group orders-worker: committed 413
+  <i>✓</i> empty orders-dlq: no new records</pre>
+        </div>
 
         <h3 class="subhead">Safe by default</h3>
         <dl class="features">
-          <div><dt>Read-only</dt><dd>No tool produces, deletes, resets offsets or registers schemas</dd></div>
+          <div><dt>Prod stays read-only</dt><dd>Access is set per cluster; the sandbox tier only writes test records and test topics, prefixed with <code>agent.</code> or <code>sandbox.</code> outside local clusters</dd></div>
+          <div><dt>Nothing destructive</dt><dd>No tool deletes, resets offsets or registers schemas</dd></div>
           <div><dt>Only what you connected</dt><dd>The agent cannot connect a cluster on its own</dd></div>
           <div><dt>Secrets stay put</dt><dd>The MCP process relays calls to the extension over a private, token-protected socket</dd></div>
           <div><dt>Payloads are data</dt><dd>Messages are marked as untrusted, and <code>streamlens.agent.redactKeys</code> masks fields you choose</dd></div>

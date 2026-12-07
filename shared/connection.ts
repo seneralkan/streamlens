@@ -10,6 +10,16 @@ export type SaslMechanism = "plain" | "scram-sha-256" | "scram-sha-512";
 
 export type SecurityProtocol = "PLAINTEXT" | "SASL_PLAINTEXT" | "SASL_SSL" | "SSL";
 
+/** Where a cluster runs. Drives the default agent access (see src/agent/policy.ts). */
+export type ClusterEnvironment = "local" | "dev" | "stage" | "prod";
+
+/**
+ * What coding agents may do on a cluster. `sandbox` adds producing test
+ * records and creating topics, limited to sandbox-prefixed topics outside
+ * `local`. Unset means "derive from environment".
+ */
+export type AgentAccess = "off" | "read" | "sandbox";
+
 /** Non-secret cluster connection metadata persisted in extension state. */
 export interface ClusterConnection {
   id: string;
@@ -24,6 +34,8 @@ export interface ClusterConnection {
   sslRejectUnauthorized?: boolean;
   /** Optional Confluent Schema Registry endpoint. */
   schemaRegistryUrl?: string;
+  environment?: ClusterEnvironment;
+  agentAccess?: AgentAccess;
 }
 
 /** Secret material for a connection, kept out of plain state. */

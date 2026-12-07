@@ -10,7 +10,7 @@ import path from "node:path";
 export default defineConfig({
   resolve: {
     alias: {
-      vscode: path.resolve(__dirname, "test/vscode-stub.ts"),
+      vscode: path.resolve(__dirname, "src/cli/vscode-stub.ts"),
     },
   },
   test: {

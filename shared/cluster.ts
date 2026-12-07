@@ -5,7 +5,12 @@
  * overview panel and the add/edit form.
  */
 
-import type { SaslMechanism, SecurityProtocol } from "./connection";
+import type {
+  AgentAccess,
+  ClusterEnvironment,
+  SaslMechanism,
+  SecurityProtocol,
+} from "./connection";
 import type { TopicConfigEntry } from "./topic";
 
 /** Live connection state for a cluster. */
@@ -134,6 +139,8 @@ export interface ClusterFormData {
   sslCert?: string;
   sslKey?: string;
   schemaRegistryUrl?: string;
+  environment?: ClusterEnvironment;
+  agentAccess?: AgentAccess;
 }
 
 /** Result of a connection test or connect attempt. */

@@ -366,5 +366,11 @@
   "metadata.minVersion": "Min",
   "metadata.maxVersion": "Maks",
   "overview.metadata": "Metadata",
-  "overview.mode": "Mod"
+  "overview.mode": "Mod",
+  "clusterForm.sectionAgent": "Ajan erişimi",
+  "clusterForm.environment": "Ortam",
+  "clusterForm.environmentNotSet": "Belirtilmedi",
+  "clusterForm.agentAccess": "Ajan erişimi",
+  "clusterForm.agentAccessDefault": "Varsayılan",
+  "clusterForm.agentAccessHint": "Varsayılan, local/dev ortamında sandbox, diğerlerinde read'dir; prod her zaman read ile sınırlıdır. Sandbox, ajanların test kaydı üretmesine ve topic oluşturmasına izin verir; ortam local değilse yalnızca agent. veya sandbox. önekli topic'lerde."
 }
