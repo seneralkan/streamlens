@@ -34,7 +34,9 @@ export type ConsumePosition =
   | { type: "latest" }
   | { type: "earliest" }
   | { type: "offset"; offset: string }
-  | { type: "timestamp"; timestamp: number };
+  | { type: "timestamp"; timestamp: number }
+  /** The last `count` records of each partition. */
+  | { type: "tail"; count: number };
 
 /** Advanced KafkaJS consumer tuning, all optional. */
 export interface ConsumeAdvanced {

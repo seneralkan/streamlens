@@ -6,7 +6,7 @@ name: Pull Requests
 # docker-compose.yml.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "release/**"]
 
 concurrency:
   group: pr-${{ github.event.pull_request.number }}

@@ -78,6 +78,32 @@ and schemas surface without manual reloads.
 - **Broker Config** — Per-broker configuration (static, dynamic, default)
 - **Serialization** — Avro, Protobuf, JSON, String, binary deserializer
 - **KRaft/ZooKeeper Metadata** — Mode detection, KRaft quorum (leader, voters, observers, lag), node roles and finalized features
+- **Agent tools (MCP)** — Read-only Kafka tools for coding agents (Copilot, Claude, Cursor) over the clusters you connected in StreamLens
+
+## Agent tools (MCP)
+
+StreamLens registers an MCP server named **StreamLens** with the editor (VS Code 1.101+, Cursor). Agents can then inspect the clusters you have **connected** in StreamLens. Credentials stay in the extension: the server process only relays calls to it over a private, token-protected local socket.
+
+| Tool | What it returns |
+|---|---|
+| `list_clusters` | Saved clusters and their connection status |
+| `list_topics`, `describe_topic` | Topics; partitions with leader, ISR and offsets; configs |
+| `sample_messages` | Up to 100 decoded messages. Sensitive JSON keys are redacted and long fields are truncated |
+| `list_consumer_groups`, `describe_consumer_group` | Group state, members, per-partition lag |
+| `list_schema_subjects`, `get_schema`, `check_schema_compatibility` | Schema Registry reads. The compatibility check changes nothing |
+| `list_acls`, `describe_broker`, `describe_cluster_metadata` | ACL bindings, broker configs, KRaft/ZooKeeper control plane |
+
+All tools are read-only. A cluster the agent can't see stays out of its reach until you connect it.
+
+**Settings**
+- `streamlens.agent.enabled` turns the server off.
+- `streamlens.agent.redactKeys` lists the JSON keys to mask.
+
+**Skills** (VS Code 1.109+)
+- `kafka-lag-diagnosis`
+- `kafka-access-debug`
+
+**Audit log:** every tool call is written to the *StreamLens Agent* output channel.
 
 See [.github/plans/streamlens/](.github/plans/streamlens/README.md) for the phased roadmap.
 
