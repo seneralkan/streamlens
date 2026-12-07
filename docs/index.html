@@ -4,97 +4,118 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>StreamLens — Kafka UI for VS Code</title>
-  <meta name="description" content="Open source Kafka UI for VS Code: clusters, topics, consumer groups, producer/consumer, Schema Registry, ACLs and KRaft metadata — without leaving your editor." />
+  <meta name="description" content="Open source Kafka UI for VS Code: clusters, topics, consumer groups, producer/consumer, Schema Registry, ACLs and KRaft metadata, without leaving your editor." />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <meta property="og:title" content="StreamLens — Kafka UI for VS Code" />
   <meta property="og:description" content="Manage Kafka clusters, topics, consumer groups and messages directly from VS Code." />
   <meta property="og:image" content="https://seneralkan.github.io/streamlens/og.png" />
-  <meta name="theme-color" content="#0b1120" />
+  <meta name="theme-color" content="#0b0d14" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b1120;
-      --surface: #111a2e;
-      --line: rgba(255, 255, 255, 0.08);
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #818cf8;
-      --cyan: #22d3ee;
-      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --deep: #07080d;
+      --bg: #0b0d14;
+      --card: #11141c;
+      --raised: #1a1e28;
+      --line: rgba(238, 240, 245, 0.08);
+      --text: #eef0f5;
+      --text-2: #a3a9b8;
+      --muted: #7a8296;
+      --accent: #22d3ee;
+      --sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      --ease: cubic-bezier(0.2, 0, 0, 1);
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+    img { max-width: 100%; height: auto; display: block; }
     a { color: inherit; }
-    img { max-width: 100%; display: block; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    a:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+    code, pre { font-family: var(--mono); }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
 
+    /* Header */
     header { border-bottom: 1px solid var(--line); }
     header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 500; text-decoration: none; }
     .brand img { width: 28px; height: 28px; }
     nav { display: flex; gap: 24px; font-size: 14px; }
-    nav a { color: var(--muted); text-decoration: none; }
+    nav a { color: var(--text-2); text-decoration: none; transition: color 150ms var(--ease); }
     nav a:hover { color: var(--text); }
 
-    .hero { padding-top: 88px; padding-bottom: 56px; }
-    .eyebrow { font: 500 13px var(--mono); color: var(--cyan); margin: 0 0 16px; }
-    h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 20px; max-width: 14ch; }
-    .lead { font-size: 19px; color: var(--muted); max-width: 58ch; margin: 0 0 32px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-    .btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--line); }
-    .btn-primary { background: var(--accent); color: #0b1120; border-color: var(--accent); }
-    .btn-primary:hover { background: #a5b4fc; }
-    .btn:not(.btn-primary):hover { border-color: rgba(255, 255, 255, 0.24); }
-    .install-line { margin-top: 20px; font: 14px var(--mono); color: var(--muted); }
-    .install-line code { color: var(--text); }
+    /* Signature: section markers written as record offsets */
+    .rec { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font: 400 13px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+    .rec::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--accent); }
 
-    .shot { margin-top: 56px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+    /* Hero */
+    .hero { padding-top: 96px; padding-bottom: 64px; }
+    h1 { font-size: 56px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 20px; max-width: 16ch; }
+    .lead { font-size: 18px; color: var(--text-2); max-width: 60ch; margin: 0 0 32px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 8px; font: 500 15px var(--sans); text-decoration: none; border: 1px solid var(--line); transition: background-color 150ms var(--ease), border-color 150ms var(--ease); }
+    .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .btn-primary:hover { background: #ffffff; }
+    .btn-secondary { background: var(--raised); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+    .btn-secondary:hover { border-color: rgba(238, 240, 245, 0.2); }
+    .btn:active { transform: scale(0.98); }
 
-    section { padding: 72px 0; border-top: 1px solid var(--line); }
-    h2 { font-size: 30px; letter-spacing: -0.01em; margin: 0 0 12px; }
-    .section-lead { color: var(--muted); margin: 0 0 40px; max-width: 60ch; }
+    .window { margin-top: 64px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--deep); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4); }
+    .window-bar { height: 36px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--line); background: var(--card); font: 400 12px var(--mono); color: var(--muted); }
 
-    .demo { display: grid; grid-template-columns: 1fr 2fr; gap: 40px; align-items: center; padding: 32px 0; }
-    .demo + .demo { border-top: 1px solid var(--line); }
-    .demo h3 { font-size: 20px; margin: 0 0 8px; }
-    .demo p { color: var(--muted); margin: 0; }
-    .demo .shot { margin: 0; }
+    /* Sections */
+    section { padding: 96px 0; border-top: 1px solid var(--line); }
+    h2 { font-size: 32px; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 12px; }
+    .section-lead { color: var(--text-2); margin: 0 0 48px; max-width: 60ch; }
 
-    .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-    .feature { background: var(--bg); padding: 24px; }
-    .feature h3 { font-size: 16px; margin: 0 0 6px; }
-    .feature p { color: var(--muted); margin: 0; font-size: 15px; }
+    .demo { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; }
+    .demo + .demo { margin-top: 64px; }
+    .demo h3 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
+    .demo p { color: var(--text-2); margin: 0; }
+    .shot { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--deep); }
 
-    .install { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-    .card { border: 1px solid var(--line); border-radius: 12px; padding: 24px; background: var(--surface); }
-    .card h3 { font-size: 16px; margin: 0 0 8px; }
-    .card p { color: var(--muted); margin: 0 0 16px; font-size: 15px; }
-    .card a { color: var(--accent); font-weight: 600; text-decoration: none; }
-    pre { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font: 13px var(--mono); white-space: pre-wrap; word-break: break-all; }
+    .features { margin: 0; border-top: 1px solid var(--line); }
+    .features > div { display: grid; grid-template-columns: 280px 1fr; gap: 24px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+    .features dt { font-weight: 500; }
+    .features dd { margin: 0; color: var(--text-2); }
 
-    .why { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; }
-    .why h3 { font-size: 16px; margin: 0 0 6px; }
-    .why p { color: var(--muted); margin: 0; font-size: 15px; }
+    .install { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .card { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 24px; background: var(--card); }
+    .card h3 { font-size: 16px; font-weight: 500; margin: 0; }
+    .card p { color: var(--text-2); margin: 0; font-size: 15px; }
+    .card a { color: var(--accent); font-weight: 500; text-decoration: none; margin-top: auto; }
+    .card a:hover { text-decoration: underline; }
+    pre { margin: auto 0 0; padding: 12px; border-radius: 4px; background: var(--deep); border: 1px solid var(--line); font-size: 13px; white-space: pre-wrap; word-break: break-all; color: var(--text); }
 
     footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
     footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
-    footer a { color: var(--muted); }
+    footer nav { gap: 20px; }
+    footer a { color: var(--muted); text-decoration: none; transition: color 150ms var(--ease); }
+    footer a:hover { color: var(--text); }
 
-    @media (max-width: 760px) {
-      nav a:not(.gh) { display: none; }
-      .hero { padding-top: 56px; padding-bottom: 32px; }
-      .features { grid-template-columns: 1fr; }
+    @media (max-width: 860px) {
+      .wrap { padding: 0 16px; }
+      header nav a:not(.gh) { display: none; }
+      .hero { padding-top: 48px; padding-bottom: 48px; }
+      h1 { font-size: 40px; }
+      .lead { font-size: 17px; }
+      .window { margin-top: 40px; }
+      section { padding: 64px 0; }
+      h2 { font-size: 28px; }
       .demo { grid-template-columns: 1fr; gap: 16px; }
-      section { padding: 56px 0; }
+      .demo + .demo { margin-top: 48px; }
+      .features > div { grid-template-columns: 1fr; gap: 4px; }
+      .install { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
   <header>
     <div class="wrap">
-      <a class="brand" href="#"><img src="icon.svg" alt="" />StreamLens</a>
-      <nav>
+      <a class="brand" href="#top"><img src="icon.svg" alt="" />StreamLens</a>
+      <nav aria-label="Main">
         <a href="#demo">Demo</a>
         <a href="#features">Features</a>
         <a href="#install">Install</a>
@@ -103,21 +124,21 @@
     </div>
   </header>
 
-  <main>
+  <main id="top">
     <div class="wrap hero">
-      <p class="eyebrow">Open source · MIT · VS Code extension</p>
-      <h1>Kafka, right inside VS Code.</h1>
+      <p class="rec">p0 · offset 0000</p>
+      <h1>Kafka, right inside VS&nbsp;Code</h1>
       <p class="lead">
         Browse clusters, topics and consumer groups, produce and consume messages, and inspect
-        schemas, ACLs and KRaft metadata — without a Docker image or another tool open.
+        schemas, ACLs and KRaft metadata from the editor you already have open. Pure JavaScript,
+        no Docker image or JVM, and credentials stay in VS Code SecretStorage.
       </p>
       <div class="actions">
         <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=streamlens.streamlens">Install from Marketplace</a>
-        <a class="btn" href="https://open-vsx.org/extension/streamlens/streamlens">Open VSX</a>
-        <a class="btn" href="https://github.com/seneralkan/streamlens">View on GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/seneralkan/streamlens">View on GitHub</a>
       </div>
-      <p class="install-line">or run <code>code --install-extension streamlens.streamlens</code></p>
-      <div class="shot">
+      <div class="window">
+        <div class="window-bar">StreamLens · local-demo</div>
         <img src="https://raw.githubusercontent.com/seneralkan/streamlens/main/resources/demo/connect.gif"
              alt="Adding a Kafka cluster in StreamLens and browsing its topics" width="1280" height="760" />
       </div>
@@ -125,19 +146,20 @@
 
     <section id="demo">
       <div class="wrap">
+        <p class="rec">p0 · offset 0001</p>
         <h2>See it in action</h2>
         <p class="section-lead">Every topic, consumer, producer and group opens in its own editor tab, styled like the rest of VS Code.</p>
 
         <div class="demo">
           <div>
             <h3>Consume messages</h3>
-            <p>Live JSON and Avro (decoded through Schema Registry), seek by offset or timestamp, filter per column.</p>
+            <p>Live JSON and Avro decoded through Schema Registry. Seek by offset or timestamp and filter per column.</p>
           </div>
           <div class="shot"><img loading="lazy" src="https://raw.githubusercontent.com/seneralkan/streamlens/main/resources/demo/consume.gif" alt="Consuming JSON orders and Avro payments" width="1280" height="760" /></div>
         </div>
         <div class="demo">
           <div>
-            <h3>Consumer group lag &amp; offset reset</h3>
+            <h3>Consumer group lag and offset reset</h3>
             <p>Per-partition lag with owners, and a preview of every offset reset before it is applied.</p>
           </div>
           <div class="shot"><img loading="lazy" src="https://raw.githubusercontent.com/seneralkan/streamlens/main/resources/demo/groups.gif" alt="Consumer group lag and an offset reset preview" width="1280" height="760" /></div>
@@ -145,7 +167,7 @@
         <div class="demo">
           <div>
             <h3>Produce messages</h3>
-            <p>Key, value and headers with a serializer of your choice; results list partition and offset.</p>
+            <p>Key, value and headers with the serializer you choose. Results list partition and offset.</p>
           </div>
           <div class="shot"><img loading="lazy" src="https://raw.githubusercontent.com/seneralkan/streamlens/main/resources/demo/produce.gif" alt="Producing JSON messages to a topic" width="1280" height="760" /></div>
         </div>
@@ -154,50 +176,44 @@
 
     <section id="features">
       <div class="wrap">
+        <p class="rec">p0 · offset 0002</p>
         <h2>Features</h2>
-        <p class="section-lead">One extension for the Kafka work you do while writing code.</p>
-        <div class="features">
-          <div class="feature"><h3>Cluster management</h3><p>Multiple clusters, PLAINTEXT / SSL / SASL, credentials kept in VS Code SecretStorage.</p></div>
-          <div class="feature"><h3>Topic browser</h3><p>Partitions, replicas, ISR and configs; create, edit and delete topics.</p></div>
-          <div class="feature"><h3>Consumer groups</h3><p>Lag per partition, member assignments, and previewed offset resets.</p></div>
-          <div class="feature"><h3>Message consumer</h3><p>Real-time consume, seek by offset or timestamp, per-column filters.</p></div>
-          <div class="feature"><h3>Message producer</h3><p>Key, value and headers with schema support and saved presets.</p></div>
-          <div class="feature"><h3>Schema Registry</h3><p>Browse, validate and register Avro, Protobuf and JSON Schema subjects.</p></div>
-          <div class="feature"><h3>Serialization</h3><p>Avro, Protobuf, JSON, string and binary, with Confluent wire-format decoding.</p></div>
-          <div class="feature"><h3>ACL viewer</h3><p>Filter bindings by principal, resource, operation and permission.</p></div>
-          <div class="feature"><h3>Broker config</h3><p>Per-broker configuration with the source of every value.</p></div>
-          <div class="feature"><h3>KRaft / ZooKeeper metadata</h3><p>Mode detection, quorum leader, voters and observers with lag, node roles and finalized features.</p></div>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap why">
-        <div><h3>No extra setup</h3><p>Pure JavaScript client (KafkaJS). No Docker image, no JVM, no native dependencies.</p></div>
-        <div><h3>Stays in your editor</h3><p>Check what your code produced or consumed without switching to another tool.</p></div>
-        <div><h3>Safe by default</h3><p>Secrets never land in settings or the workspace; destructive actions ask for confirmation or show a preview first.</p></div>
+        <p class="section-lead">The Kafka work you do while writing code, in one extension.</p>
+        <dl class="features">
+          <div><dt>Cluster management</dt><dd>Multiple clusters over PLAINTEXT, SSL or SASL, with credentials kept in VS Code SecretStorage</dd></div>
+          <div><dt>Topic browser</dt><dd>Partitions, replicas, ISR and configs; create, edit and delete topics</dd></div>
+          <div><dt>Consumer groups</dt><dd>Lag per partition, member assignments and previewed offset resets</dd></div>
+          <div><dt>Message consumer</dt><dd>Real-time consume, seek by offset or timestamp, per-column filters</dd></div>
+          <div><dt>Message producer</dt><dd>Key, value and headers with schema support and saved presets</dd></div>
+          <div><dt>Schema Registry</dt><dd>Browse, validate and register Avro, Protobuf and JSON Schema subjects</dd></div>
+          <div><dt>Serialization</dt><dd>Avro, Protobuf, JSON, string and binary, with Confluent wire-format decoding</dd></div>
+          <div><dt>ACL viewer</dt><dd>Filter bindings by principal, resource, operation and permission</dd></div>
+          <div><dt>Broker config</dt><dd>Per-broker configuration with the source of every value</dd></div>
+          <div><dt>KRaft and ZooKeeper metadata</dt><dd>Mode detection, quorum leader, voters and observers with lag, node roles and finalized features</dd></div>
+        </dl>
       </div>
     </section>
 
     <section id="install">
       <div class="wrap">
+        <p class="rec">p0 · offset 0003</p>
         <h2>Install</h2>
         <p class="section-lead">Works in VS Code and in editors that use Open VSX, such as Cursor, VSCodium and Windsurf.</p>
         <div class="install">
           <div class="card">
             <h3>VS Code Marketplace</h3>
-            <p>One click from the Extensions view, or from the command line:</p>
+            <p>From the Extensions view, or the command line</p>
             <pre>code --install-extension streamlens.streamlens</pre>
           </div>
           <div class="card">
             <h3>Open VSX</h3>
-            <p>For VS Code–compatible editors that use the Open VSX registry.</p>
-            <a href="https://open-vsx.org/extension/streamlens/streamlens">open-vsx.org →</a>
+            <p>For VS Code–compatible editors that use the Open VSX registry</p>
+            <a href="https://open-vsx.org/extension/streamlens/streamlens">open-vsx.org</a>
           </div>
           <div class="card">
             <h3>VSIX</h3>
-            <p>Every release attaches a <code>.vsix</code> you can install offline.</p>
-            <a href="https://github.com/seneralkan/streamlens/releases/latest">Latest release →</a>
+            <p>Every release attaches a <code>.vsix</code> you can install offline</p>
+            <a href="https://github.com/seneralkan/streamlens/releases/latest">Latest release</a>
           </div>
         </div>
       </div>
@@ -207,11 +223,11 @@
   <footer>
     <div class="wrap">
       <span>StreamLens · MIT License</span>
-      <span>
-        <a href="https://github.com/seneralkan/streamlens">GitHub</a> ·
-        <a href="https://github.com/seneralkan/streamlens/issues">Issues</a> ·
+      <nav aria-label="Footer">
+        <a href="https://github.com/seneralkan/streamlens">GitHub</a>
+        <a href="https://github.com/seneralkan/streamlens/issues">Issues</a>
         <a href="https://buymeacoffee.com/seneralkan">Buy me a coffee</a>
-      </span>
+      </nav>
     </div>
   </footer>
 </body>
