@@ -429,7 +429,7 @@
     "watch": "node esbuild.mjs --watch",
     "check": "npm run lint && npm run compile && npm run build",
     "compile": "tsc -p ./ --noEmit",
-    "lint": "eslint src shared --ext ts",
+    "lint": "eslint src shared",
     "test": "vitest run",
     "test:e2e": "vitest run",
     "test:watch": "vitest",
@@ -439,23 +439,27 @@
     "package": "npm run build && vsce package --no-dependencies"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^20.11.30",
     "@types/snappyjs": "^0.7.1",
     "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^8.68.0",
     "@typescript-eslint/parser": "^8.68.0",
     "@vscode/vsce": "^4.1.1",
-    "esbuild": "^0.20.2",
-    "eslint": "^8.57.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
     "ovsx": "^1.4.0",
     "prettier": "^3.2.5",
     "typescript": "^5.4.3",
-    "vitest": "^2.1.9"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "avsc": "^5.7.9",
     "kafkajs": "^2.2.4",
     "protobufjs": "^7.6.5",
     "snappyjs": "^0.7.0"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.8": "^11.0.10"
   }
 }

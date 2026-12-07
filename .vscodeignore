@@ -14,7 +14,7 @@ webview-ui/node_modules/**
 node_modules/**
 esbuild.mjs
 tsconfig.json
-.eslintrc.cjs
+eslint.config.js
 .prettierrc.json
 .editorconfig
 .gitignore
